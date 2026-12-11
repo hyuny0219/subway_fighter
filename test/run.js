@@ -35,3 +35,9 @@ const seg = l2.segments[1];
 assert.strictEqual(SD.stationTimes(l2, seg, seg.stations.length - 1, 'weekday', 1).length, 0);
 assert.strictEqual(SD.fmt(1470), '00:30');
 console.log(`OK — ${CITIES.length}개 지역, ${lines}개 노선 검증 완료`);
+
+// 공식 시간표 API 노선명 매핑
+const { lineIdFromLineNum } = require('../server.js');
+const cases = { '01호선': 's1', '02호선': 's2', '09호선': 's9', '경의선': 'gj', '공항철도': 'ar', '경춘선': 'gc', '수인분당선': 'sb', '신분당선': 'sbd', '우이신설경전철': 'ui', '서해선': 'sh', '신림선': 'sl', 'GTX-A': 'gtxa', '인천선': 'ic1', '인천2호선': 'ic2' };
+for (const [k, v] of Object.entries(cases)) assert.strictEqual(lineIdFromLineNum(k), v, k);
+console.log('OK — 공식 시간표 노선 매핑');

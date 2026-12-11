@@ -17,6 +17,7 @@
     ttDay: null,
     ttDir: null,
     realtimeAvailable: false,
+    timetableAvailable: false,
     live: null, // { lineId, at, trains, error }
   };
 
@@ -206,6 +207,10 @@
     clearTimeout(liveTimer);
     const line = lineById[state.lineId];
     if (!state.realtimeAvailable || !line.api) return;
+    if (document.visibilityState === 'hidden') {
+      liveTimer = setTimeout(refreshLive, 15000);
+      return;
+    }
     try {
       const r = await fetch('/api/position?line=' + encodeURIComponent(line.api));
       const j = await r.json();
@@ -225,6 +230,7 @@
     state.station = name;
     document.querySelectorAll('.st-row.sel').forEach((r) => r.classList.remove('sel'));
     if (!name) {
+      document.body.classList.remove('sheet-open', 'sheet-full');
       $('panelBody').hidden = true;
       $('panelEmpty').hidden = false;
       saveHash();
@@ -232,15 +238,13 @@
     }
     document.querySelectorAll(`.st-row[data-st="${CSS.escape(name)}"]`).forEach((r, i) => {
       r.classList.add('sel');
-      if (i === 0) {
-        const dg = $('diagram');
-        const top = r.getBoundingClientRect().top - dg.getBoundingClientRect().top + dg.scrollTop;
-        dg.scrollTo({ top: top - dg.clientHeight / 2 + ROW / 2, behavior: 'smooth' });
-      }
+      if (i === 0) scrollToRow(r);
     });
     $('panelBody').hidden = false;
     $('panelEmpty').hidden = true;
     $('stName').textContent = name;
+    renderFavBtn();
+    document.body.classList.add('sheet-open');
     $('stLines').innerHTML = linesAtStation(state.city, name)
       .map((l) => `<button style="background:${l.color}" data-line="${l.id}">${esc(l.name)}</button>`)
       .join('');
@@ -263,6 +267,118 @@
     $('tab-arrival').hidden = state.tab !== 'arrival';
     $('tab-timetable').hidden = state.tab !== 'timetable';
     if (state.tab === 'timetable') scrollTimetableToNow();
+  });
+
+  const isMobile = () => window.matchMedia('(max-width: 860px)').matches;
+  function scrollToRow(r) {
+    const dg = $('diagram');
+    if (!isMobile() && dg.scrollHeight > dg.clientHeight) {
+      const top = r.getBoundingClientRect().top - dg.getBoundingClientRect().top + dg.scrollTop;
+      dg.scrollTo({ top: top - dg.clientHeight / 2 + ROW / 2, behavior: 'smooth' });
+    } else {
+      // 모바일: 하단 시트에 가리지 않게 화면 위쪽 1/3 지점으로
+      const top = r.getBoundingClientRect().top + window.scrollY;
+      window.scrollTo({ top: top - window.innerHeight * 0.25, behavior: 'smooth' });
+    }
+  }
+
+  /* 모바일 하단 시트: 손잡이 탭 = 크게/작게, 아래로 끌기 = 닫기 */
+  $('sheetHandle').addEventListener('click', () => document.body.classList.toggle('sheet-full'));
+  (function sheetDrag() {
+    const panel = $('panel');
+    let y0 = null;
+    let dy = 0;
+    panel.addEventListener('touchstart', (e) => {
+      if (!isMobile() || !e.target.closest('.sheet-handle, .panel-head')) return;
+      y0 = e.touches[0].clientY;
+      dy = 0;
+    }, { passive: true });
+    panel.addEventListener('touchmove', (e) => {
+      if (y0 === null) return;
+      dy = e.touches[0].clientY - y0;
+      panel.style.transform = dy > 0 ? `translateY(${dy}px)` : '';
+    }, { passive: true });
+    panel.addEventListener('touchend', () => {
+      if (y0 === null) return;
+      panel.style.transform = '';
+      if (dy > 120) {
+        if (document.body.classList.contains('sheet-full')) document.body.classList.remove('sheet-full');
+        else selectStation(null);
+      } else if (dy < -60) document.body.classList.add('sheet-full');
+      y0 = null;
+    });
+  })();
+
+  /* 즐겨찾기 (기기에 저장) */
+  const FAV_KEY = 'subway-fighter:favs';
+  const loadFavs = () => {
+    try {
+      return JSON.parse(localStorage.getItem(FAV_KEY)) || [];
+    } catch {
+      return [];
+    }
+  };
+  let favs = loadFavs(); // [{ lineId, st }]
+  const isFav = () => favs.some((f) => f.st === state.station && lineById[f.lineId] && lineById[f.lineId].city === state.city);
+  function renderFavBtn() {
+    const on = isFav();
+    $('favBtn').textContent = on ? '★' : '☆';
+    $('favBtn').classList.toggle('on', on);
+  }
+  function renderFavs() {
+    const el = $('favs');
+    el.hidden = !favs.length;
+    el.innerHTML = favs
+      .filter((f) => lineById[f.lineId])
+      .map((f) => {
+        const l = lineById[f.lineId];
+        return `<button class="chip fav" data-line="${l.id}" data-st="${esc(f.st)}"><span style="color:${l.color}">★</span> ${esc(f.st)}</button>`;
+      })
+      .join('');
+  }
+  $('favBtn').addEventListener('click', () => {
+    if (isFav()) favs = favs.filter((f) => !(f.st === state.station && lineById[f.lineId].city === state.city));
+    else favs.push({ lineId: state.lineId, st: state.station });
+    localStorage.setItem(FAV_KEY, JSON.stringify(favs));
+    renderFavBtn();
+    renderFavs();
+  });
+  $('favs').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-st]');
+    if (b) selectLine(b.dataset.line, b.dataset.st);
+  });
+
+  /* 홈 화면에 설치 (Android/Chrome) */
+  let installEvt = null;
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    installEvt = e;
+    $('installBtn').hidden = false;
+  });
+  $('installBtn').addEventListener('click', async () => {
+    if (!installEvt) return;
+    installEvt.prompt();
+    await installEvt.userChoice;
+    installEvt = null;
+    $('installBtn').hidden = true;
+  });
+
+  /* 오프라인 표시 */
+  const updateOnline = () => ($('offline').hidden = navigator.onLine);
+  window.addEventListener('online', () => {
+    updateOnline();
+    refreshLive();
+  });
+  window.addEventListener('offline', updateOnline);
+
+  /* 화면이 다시 보일 때 즉시 갱신 (모바일 백그라운드 복귀) */
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible') return;
+    refreshLive();
+    if (state.station) {
+      renderArrival();
+      renderTimetable();
+    }
   });
 
   /* 실시간 도착 */
@@ -323,23 +439,33 @@
       html += `<p class="note">실시간 정보 · 서울 열린데이터광장 · ${new Date(arrivalCache.at).toLocaleTimeString('ko-KR')} 기준</p>`;
     } else {
       if (fresh && arrivalCache.error) html += `<p class="note err">실시간 도착 정보를 불러오지 못했어요: ${esc(arrivalCache.error)}</p>`;
+      let usedOfficial = false;
       for (const l of lines) {
+        const off = getOfficial(l, name, dayType);
+        if (off && off.status === 'ok') {
+          usedOfficial = true;
+          for (const d of off.data.dirs) {
+            const next = d.trains.map((x) => ({ ...x, v: SD.parseHM(x.t) })).filter((x) => x.v >= min - 0.3).slice(0, 3);
+            html += `<div class="arr-group" style="border-left:4px solid ${l.color}">
+              <h4>${esc(l.name)} <small>${esc(tagName(l, d.tag))} · ${esc(topDests(d.trains).join('·'))} 방면 · 공식 시간표</small></h4>
+              ${
+                next.length
+                  ? next.map((x) => arrItem(`${x.dest}행${x.express ? ' (급행)' : ''}`, x.v, min)).join('')
+                  : '<div class="arr-item"><div class="sub">오늘 운행이 종료되었습니다.</div></div>'
+              }</div>`;
+          }
+          continue;
+        }
         l.segments.forEach((seg) => {
           const idx = seg.stations.indexOf(name);
           if (idx < 0) return;
           SD.simulateArrivals(l, seg.index, idx, dayType, min, 3).forEach((a) => {
             if (!a.times.length && (a.dir > 0 ? idx === seg.stations.length - 1 : idx === 0)) return;
             html += `<div class="arr-group" style="border-left:4px solid ${l.color}">
-              <h4>${esc(l.name)} <small>${esc(a.dest)} 방면${l.segments.length > 1 ? ' · ' + esc(seg.name) : ''}</small></h4>
+              <h4>${esc(l.name)} <small>${esc(a.dest)} 방면${l.segments.length > 1 ? ' · ' + esc(seg.name) : ''} · 예상</small></h4>
               ${
                 a.times.length
-                  ? a.times
-                      .map((t) => {
-                        const d = Math.max(0, t - min);
-                        const when = d < 0.75 ? '곧 도착' : `${Math.round(d)}분 후`;
-                        return `<div class="arr-item"><div>${esc(a.dest)}${/순환$/.test(a.dest) ? "" : "행"}<div class="sub">${SD.fmt(t)} 예정</div></div><div class="when">${when}</div></div>`;
-                      })
-                      .join('')
+                  ? a.times.map((t) => arrItem(a.dest + (/순환$/.test(a.dest) ? '' : '행'), t, min)).join('')
                   : '<div class="arr-item"><div class="sub">오늘 운행이 종료되었습니다.</div></div>'
               }</div>`;
           });
@@ -348,16 +474,74 @@
       const why = state.city !== 'capital'
         ? '이 지역은 공개 실시간 API가 없어'
         : state.realtimeAvailable ? '실시간 정보를 받지 못해' : '실시간 API 키가 설정되지 않아';
-      html += `<p class="note">${why} 평균 배차 간격으로 계산한 <b>예상 도착</b>을 보여줍니다.</p>`;
+      html += `<p class="note">${why} ${usedOfficial ? '<b>공식 시간표</b> 또는 ' : ''}평균 배차 간격으로 계산한 <b>예상</b> 도착을 보여줍니다.</p>`;
     }
     box.innerHTML = html;
   }
 
+  function arrItem(title, t, min) {
+    const d = Math.max(0, t - min);
+    const when = d < 0.75 ? '곧 도착' : d >= 60 ? `${Math.floor(d / 60)}시간 ${Math.round(d % 60)}분 후` : `${Math.round(d)}분 후`;
+    return `<div class="arr-item"><div>${esc(title)}<div class="sub">${SD.fmt(t)} 출발</div></div><div class="when">${when}</div></div>`;
+  }
+
+  /* ---------- 공식 시간표 (서울 열린데이터광장) ---------- */
+  const official = new Map(); // `${lineId}|${station}|${day}` → { status: loading|ok|none|error, data, error }
+  function getOfficial(line, station, day) {
+    if (!state.timetableAvailable || line.city !== 'capital') return null;
+    const k = `${line.id}|${station}|${day}`;
+    let e = official.get(k);
+    if (!e) {
+      e = { status: 'loading' };
+      official.set(k, e);
+      fetch(`/api/timetable?line=${encodeURIComponent(line.id)}&station=${encodeURIComponent(station)}&day=${day}`)
+        .then((r) => r.json())
+        .then((j) => {
+          if (!j.ok) throw new Error(j.error || '공식 시간표 오류');
+          e.data = j;
+          e.status = j.available ? 'ok' : 'none';
+          e.reason = j.reason;
+        })
+        .catch((err) => {
+          e.status = 'error';
+          e.error = err.message;
+          setTimeout(() => official.delete(k), 60000); // 1분 뒤 재시도 허용
+        })
+        .finally(() => {
+          if (state.station === station) {
+            renderTimetable();
+            renderArrival(true);
+          }
+        });
+    }
+    return e;
+  }
+  function tagName(line, tag) {
+    const loop = line.segments.some((s) => s.loop);
+    if (tag === '1') return loop ? '내선순환' : '상행';
+    return loop ? '외선순환' : '하행';
+  }
+  function topDests(trains, n) {
+    const cnt = new Map();
+    trains.forEach((x) => cnt.set(x.dest, (cnt.get(x.dest) || 0) + 1));
+    return [...cnt.entries()].sort((a, b) => b[1] - a[1]).slice(0, n || 3).map((x) => x[0]);
+  }
+
   /* 시간표 */
-  function ttDirections() {
+  function ttDirections(day) {
     const name = state.station;
     const out = [];
     for (const l of linesAtStation(state.city, name)) {
+      const off = getOfficial(l, name, day);
+      if (off && off.status === 'ok') {
+        for (const d of off.data.dirs) {
+          out.push({
+            key: `${l.id}|o|${d.tag}`, line: l, official: d,
+            label: `${l.name} · ${tagName(l, d.tag)} (${topDests(d.trains).join('·')} 방면) · 공식`,
+          });
+        }
+        continue;
+      }
       l.segments.forEach((seg) => {
         const idx = seg.stations.indexOf(name);
         if (idx < 0) return;
@@ -367,8 +551,8 @@
           const dest = SD.destName(seg, dir);
           const next = seg.stations[idx + dir];
           out.push({
-            key: `${l.id}|${seg.index}|${dir}`, line: l, seg, idx, dir,
-            label: `${l.name} · ${dest} 방면 (다음 ${next})${l.segments.length > 1 ? ' — ' + seg.name : ''}`,
+            key: `${l.id}|${seg.index}|${dir}`, line: l, seg, idx, dir, off,
+            label: `${l.name} · ${dest} 방면 (다음 ${next})${l.segments.length > 1 ? ' — ' + seg.name : ''} · 예상`,
           });
         }
       });
@@ -380,11 +564,16 @@
 
   function renderTimetable() {
     if (!state.station) return;
-    const dirs = ttDirections();
-    if (!state.ttDir || !dirs.some((d) => d.key === state.ttDir)) state.ttDir = dirs[0] && dirs[0].key;
-    $('ttDir').innerHTML = dirs.map((d) => `<option value="${d.key}" ${d.key === state.ttDir ? 'selected' : ''}>${esc(d.label)}</option>`).join('');
     const now = SD.nowKST();
     const day = state.ttDay || now.dayType;
+    const dirs = ttDirections(day);
+    if (!state.ttDir || !dirs.some((d) => d.key === state.ttDir)) {
+      // 공식 시간표가 도착하며 선택지가 바뀌면 같은 노선의 첫 선택지로
+      const prevLine = state.ttDir && state.ttDir.split('|')[0];
+      const same = dirs.find((d) => d.line.id === prevLine);
+      state.ttDir = (same || dirs[0] || {}).key;
+    }
+    $('ttDir').innerHTML = dirs.map((d) => `<option value="${d.key}" ${d.key === state.ttDir ? 'selected' : ''}>${esc(d.label)}</option>`).join('');
     $('ttDay').innerHTML = Object.entries(SD.DAY_TYPES)
       .map(([k, v]) => `<button data-day="${k}" class="${k === day ? 'active' : ''}">${v}</button>`)
       .join('');
@@ -393,29 +582,47 @@
       $('ttBody').innerHTML = '<p class="note">시간표가 없습니다.</p>';
       return;
     }
-    const times = SD.stationTimes(d.line, d.seg, d.idx, day, d.dir);
+    let entries, source;
+    if (d.official) {
+      entries = d.official.trains.map((x) => ({ v: SD.parseHM(x.t), dest: x.dest, express: x.express, title: `${x.trainNo} ${x.origin}→${x.dest}` }));
+      source = '<span class="src official">서울시 공식 시간표</span>';
+    } else {
+      const dest = SD.destName(d.seg, d.dir);
+      entries = SD.stationTimes(d.line, d.seg, d.idx, day, d.dir).map((v) => ({ v, dest }));
+      const st = d.off ? d.off.status : null;
+      const extra =
+        st === 'loading' ? ' · 공식 시간표 불러오는 중…'
+        : st === 'error' ? ` · 공식 시간표 오류: ${esc(d.off.error)}`
+        : st === 'none' ? ` · ${esc(d.off.reason || '공식 시간표 없음')}`
+        : '';
+      source = `<span class="src">예상 시간표</span><span class="note">${extra}</span>`;
+    }
+    const mainDest = topDests(entries, 1)[0];
     const isToday = day === now.dayType;
-    const nextT = isToday ? times.find((t) => t >= now.min - 0.3) : undefined;
+    const next = isToday ? entries.find((e) => e.v >= now.min - 0.3) : undefined;
     const byHour = new Map();
-    for (const t of times) {
-      const h = Math.floor(Math.round(t) / 60);
+    for (const e of entries) {
+      const h = Math.floor(Math.round(e.v) / 60);
       if (!byHour.has(h)) byHour.set(h, []);
-      byHour.get(h).push(t);
+      byHour.get(h).push(e);
     }
     const curH = Math.floor(now.min / 60);
     let rows = '';
     for (const [h, list] of byHour) {
       rows += `<tr class="${isToday && h === curH ? 'now' : ''}" data-h="${h}"><td class="h">${String(h % 24).padStart(2, '0')}</td><td class="m">${list
-        .map((t) => {
-          const cls = t === nextT ? 'next' : isToday && t < now.min - 0.3 ? 'past' : '';
-          return `<span class="${cls}">${String(Math.round(t) % 60).padStart(2, '0')}</span>`;
+        .map((e) => {
+          const cls = [e === next ? 'next' : isToday && e.v < now.min - 0.3 ? 'past' : '', e.express ? 'ex' : ''].join(' ');
+          const sub = e.dest !== mainDest ? `<small>${esc(e.dest.slice(0, 3))}</small>` : '';
+          return `<span class="${cls}" title="${esc(e.title || e.dest + '행')}">${String(Math.round(e.v) % 60).padStart(2, '0')}${sub}</span>`;
         })
         .join('')}</td></tr>`;
     }
     $('ttBody').innerHTML = `
-      <p class="note">첫차 <b>${times.length ? SD.fmt(times[0]) : '-'}</b> · 막차 <b>${times.length ? SD.fmt(times[times.length - 1]) : '-'}</b> · 총 ${times.length}회</p>
+      <div class="tt-src">${source}</div>
+      <p class="note">첫차 <b>${entries.length ? SD.fmt(entries[0].v) : '-'}</b> · 막차 <b>${entries.length ? SD.fmt(entries[entries.length - 1].v) : '-'}</b> · 총 ${entries.length}회 · 기본 행선지 <b>${esc(mainDest || '-')}</b>${entries.some((e) => e.dest !== mainDest) ? ' (작은 글씨 = 다른 행선지)' : ''}${entries.some((e) => e.express) ? ' · <span class="exl">빨간색 = 급행</span>' : ''}</p>
       <table class="tt-table">${rows}</table>
-      <p class="note">※ 운영기관 공식 시간표가 아닌, 평균 배차 간격으로 산출한 예상 시간표입니다. 급행·구간 운행은 반영되지 않습니다.</p>`;
+      ${d.official ? '<p class="note">출처: 서울 열린데이터광장 「서울시 역코드로 지하철역별 열차 시간표 정보 검색」. 임시 시간표·공휴일 특별 운행은 다를 수 있습니다.</p>'
+        : '<p class="note">※ 운영기관 공식 시간표가 아닌, 평균 배차 간격으로 산출한 예상 시간표입니다. 급행·구간 운행은 반영되지 않습니다.</p>'}`;
     if (state.tab === 'timetable') scrollTimetableToNow();
   }
 
@@ -505,9 +712,12 @@
       const r = await fetch('/api/status');
       const j = await r.json();
       state.realtimeAvailable = Boolean(j.realtime);
+      state.timetableAvailable = Boolean(j.timetable);
     } catch {
       state.realtimeAvailable = false; // 정적 파일로 열었을 때
     }
+    renderFavs();
+    updateOnline();
     const { lineId, station } = loadHash();
     const ok = station && lineById[lineId].segments.some((s) => s.stations.includes(station));
     selectLine(lineId, ok ? station : null);

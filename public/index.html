@@ -5,12 +5,23 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#111827" />
   <title>지하철 파이터 — 전국 지하철 노선·시간표·실시간 위치</title>
+  <meta name="description" content="전국 지하철 노선도, 역별 시간표, 실시간 열차 위치" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="지하철 파이터" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="icons/icon-180.png" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
   <header class="top">
     <div class="brand">🚇 지하철 파이터</div>
-    <div class="clock" id="clock">--:--:--</div>
+    <div class="top-right">
+      <button id="installBtn" class="install" hidden>앱 설치</button>
+      <div class="clock" id="clock">--:--:--</div>
+    </div>
   </header>
 
   <nav class="cities" id="cities"></nav>
@@ -20,6 +31,8 @@
     <input id="search" type="search" placeholder="역 이름 검색 (예: 강남, 서면, 반월당)" autocomplete="off" />
     <ul id="searchResults" class="search-results" hidden></ul>
   </div>
+  <nav class="favs" id="favs" hidden></nav>
+  <div class="offline" id="offline" hidden>오프라인 상태입니다 — 노선도와 예상 시간표만 볼 수 있어요.</div>
 
   <main class="layout">
     <section class="map-pane">
@@ -40,9 +53,10 @@
         <p>노선도에서 <b>역</b>을 누르면<br />실시간 도착 정보와 시간표를 볼 수 있어요.</p>
       </div>
       <div id="panelBody" hidden>
+        <button class="sheet-handle" id="sheetHandle" aria-label="패널 크기 조절"><span></span></button>
         <div class="panel-head">
           <button class="close" id="panelClose" aria-label="닫기">✕</button>
-          <h2 id="stName"></h2>
+          <h2><span id="stName"></span> <button class="fav-btn" id="favBtn" aria-label="즐겨찾기">☆</button></h2>
           <div id="stLines" class="st-lines"></div>
         </div>
         <div class="tabs">
@@ -62,11 +76,16 @@
   </main>
 
   <footer class="foot">
-    실시간 위치·도착: 서울 열린데이터광장 (수도권, API 키 설정 시) · 그 외는 평균 배차 기반 <b>예상</b> 정보입니다.
+    실시간 위치·도착·공식 시간표: 서울 열린데이터광장 (수도권, API 키 설정 시) · 그 외는 평균 배차 기반 <b>예상</b> 정보입니다.
   </footer>
 
   <script src="data.js"></script>
   <script src="schedule.js"></script>
   <script src="app.js"></script>
+  <script>
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+    }
+  </script>
 </body>
 </html>
