@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#111827" />
+  <title>지하철 파이터 — 전국 지하철 노선·시간표·실시간 위치</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="top">
+    <div class="brand">🚇 지하철 파이터</div>
+    <div class="clock" id="clock">--:--:--</div>
+  </header>
+
+  <nav class="cities" id="cities"></nav>
+  <nav class="lines" id="lines"></nav>
+
+  <div class="search">
+    <input id="search" type="search" placeholder="역 이름 검색 (예: 강남, 서면, 반월당)" autocomplete="off" />
+    <ul id="searchResults" class="search-results" hidden></ul>
+  </div>
+
+  <main class="layout">
+    <section class="map-pane">
+      <div class="map-head">
+        <h1 id="lineTitle"></h1>
+        <span id="sourceBadge" class="badge"></span>
+      </div>
+      <div class="legend">
+        <span><i class="tr dn"></i>하행·외선</span>
+        <span><i class="tr up"></i>상행·내선</span>
+        <span id="trainCount"></span>
+      </div>
+      <div id="diagram" class="diagram"></div>
+    </section>
+
+    <aside class="panel" id="panel">
+      <div class="panel-empty" id="panelEmpty">
+        <p>노선도에서 <b>역</b>을 누르면<br />실시간 도착 정보와 시간표를 볼 수 있어요.</p>
+      </div>
+      <div id="panelBody" hidden>
+        <div class="panel-head">
+          <button class="close" id="panelClose" aria-label="닫기">✕</button>
+          <h2 id="stName"></h2>
+          <div id="stLines" class="st-lines"></div>
+        </div>
+        <div class="tabs">
+          <button data-tab="arrival" class="active">실시간 도착</button>
+          <button data-tab="timetable">시간표</button>
+        </div>
+        <div id="tab-arrival" class="tab"></div>
+        <div id="tab-timetable" class="tab" hidden>
+          <div class="tt-controls">
+            <select id="ttDir"></select>
+            <div class="seg-btns" id="ttDay"></div>
+          </div>
+          <div id="ttBody"></div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <footer class="foot">
+    실시간 위치·도착: 서울 열린데이터광장 (수도권, API 키 설정 시) · 그 외는 평균 배차 기반 <b>예상</b> 정보입니다.
+  </footer>
+
+  <script src="data.js"></script>
+  <script src="schedule.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
