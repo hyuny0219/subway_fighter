@@ -10,6 +10,12 @@
  *   - SearchSTNBySubwayLineInfo  : 역 코드 조회
  *   - SearchSTNTimeTableByIDService : 역 코드별 열차 시간표
  */
+// .env 파일이 있으면 읽기 (Node 20.12+/21.7+). 예: SEOUL_API_KEY=..., SEOUL_OPENAPI_KEY=...
+try {
+  process.loadEnvFile();
+} catch {
+  /* .env 없음 */
+}
 const http = require('http');
 const os = require('os');
 const fs = require('fs');
@@ -22,7 +28,34 @@ const OPENAPI_KEY = (process.env.SEOUL_OPENAPI_KEY || '').trim();
 const OPENAPI_BASE = process.env.SEOUL_OPENAPI_BASE || 'http://openapi.seoul.go.kr:8088';
 const { CITIES } = require('./public/data.js');
 const PUBLIC_DIR = path.join(__dirname, 'public');
-const CACHE_MS = 10_000;
+const MIN_FRESH_MS = 30_000; // 같은 요청은 최소 30초간 캐시 공유
+
+/*
+ * 실시간 지하철 API 는 인증키당 하루 1,000회 제한이 있다.
+ * 남은 호출 수를 남은 운행 시간(05:00~24:00, KST)에 고르게 나눠 쓰도록 간격을 조절하고,
+ * 간격이 안 됐으면 마지막으로 받은 데이터를 재사용한다. 한도를 다 쓰면 앱은 예상 정보로 전환된다.
+ */
+const DAILY_LIMIT = Number(process.env.SEOUL_API_DAILY_LIMIT) || 1000;
+const RESERVE = Math.min(20, Math.floor(DAILY_LIMIT * 0.02)); // 오류 재시도 등 예비분
+const kstNow = () => new Date(Date.now() + 9 * 3600 * 1000);
+const usage = { day: kstNow().toISOString().slice(0, 10), count: 0, lastCall: 0 };
+
+function resetUsageIfNewDay() {
+  const day = kstNow().toISOString().slice(0, 10);
+  if (day !== usage.day) Object.assign(usage, { day, count: 0, lastCall: 0 });
+}
+/** 지금 실제 API 를 불러도 되는 최소 간격(ms) */
+function pacingGapMs() {
+  const d = kstNow();
+  const sec = d.getUTCHours() * 3600 + d.getUTCMinutes() * 60 + d.getUTCSeconds();
+  const activeLeft = Math.max(3600, 24 * 3600 - Math.max(sec, 5 * 3600)); // 남은 운행 시간(초)
+  const left = Math.max(1, DAILY_LIMIT - RESERVE - usage.count);
+  return (activeLeft / left) * 1000;
+}
+function usageInfo() {
+  resetUsageIfNewDay();
+  return { day: usage.day, count: usage.count, limit: DAILY_LIMIT, gapSec: Math.round(pacingGapMs() / 1000) };
+}
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -39,12 +72,25 @@ const MIME = {
 const cache = new Map();
 
 async function seoulApi(service, arg, rows) {
+  resetUsageIfNewDay();
   const url = `${API_BASE}/${encodeURIComponent(API_KEY)}/json/${service}/0/${rows}/${encodeURIComponent(arg)}`;
   const hit = cache.get(url);
-  if (hit && Date.now() - hit.at < CACHE_MS) return hit.data;
+  const now = Date.now();
+  const withMeta = (h, extra) => ({ ...h.data, at: h.at, ...extra });
+  if (hit && now - hit.at < MIN_FRESH_MS) return withMeta(hit);
+
+  if (usage.count >= DAILY_LIMIT) {
+    const quota = { quota: true, usage: usageInfo() };
+    if (hit && hit.data.ok) return withMeta(hit, { stale: true, ...quota });
+    return { ok: false, error: `오늘 실시간 API 호출 한도(${DAILY_LIMIT}회)를 모두 사용했습니다. 자정(KST)에 초기화됩니다.`, ...quota };
+  }
+  // 호출 간격 조절: 이미 받은 데이터가 있으면 재사용 (처음 보는 역/노선은 바로 호출)
+  if (hit && now - usage.lastCall < pacingGapMs()) return withMeta(hit, { stale: true });
 
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 8000);
+  usage.count++;
+  usage.lastCall = now;
   try {
     const res = await fetch(url, { signal: ctrl.signal });
     const body = await res.json();
@@ -56,10 +102,16 @@ async function seoulApi(service, arg, rows) {
     } else if (err && err.code === 'INFO-200') {
       data = { ok: true, items: [] }; // 해당 데이터 없음 (운행 종료 등)
     } else {
-      data = { ok: false, error: (err && (err.message || err.code)) || `HTTP ${res.status}` };
+      const msg = (err && (err.message || err.code)) || `HTTP ${res.status}`;
+      data = { ok: false, error: msg };
+      if (/초과|한도|limit/i.test(msg)) {
+        usage.count = DAILY_LIMIT; // 서버 쪽에서 이미 한도 초과 → 오늘은 더 부르지 않음
+        data.quota = true;
+      }
     }
-    cache.set(url, { at: Date.now(), data });
-    return data;
+    if (data.ok || !hit) cache.set(url, { at: now, data });
+    else return withMeta(hit, { stale: true, error: data.error, quota: data.quota });
+    return { ...data, at: now };
   } finally {
     clearTimeout(timer);
   }
@@ -187,7 +239,7 @@ function sendJson(res, status, obj) {
 
 async function handleApi(req, res, url) {
   if (url.pathname === '/api/status') {
-    return sendJson(res, 200, { realtime: Boolean(API_KEY), timetable: Boolean(OPENAPI_KEY) });
+    return sendJson(res, 200, { realtime: Boolean(API_KEY), timetable: Boolean(OPENAPI_KEY), usage: API_KEY ? usageInfo() : null });
   }
   if (url.pathname === '/api/timetable') {
     if (!OPENAPI_KEY) return sendJson(res, 503, { ok: false, error: 'SEOUL_OPENAPI_KEY 가 설정되지 않았습니다.' });
@@ -254,9 +306,9 @@ if (require.main === module) {
         if (a.family === 'IPv4' && !a.internal) console.log(`  휴대폰(같은 Wi-Fi): http://${a.address}:${PORT}`);
       }
     }
-    console.log(API_KEY ? '실시간 API: 사용' : '실시간 API: 미사용 (SEOUL_API_KEY 미설정 → 예상 위치 표시)');
+    console.log(API_KEY ? `실시간 API: 사용 (하루 ${DAILY_LIMIT}회 한도 내에서 자동 간격 조절)` : '실시간 API: 미사용 (SEOUL_API_KEY 미설정 → 예상 위치 표시)');
     console.log(OPENAPI_KEY ? '공식 시간표 API: 사용' : '공식 시간표 API: 미사용 (SEOUL_OPENAPI_KEY 미설정 → 예상 시간표 표시)');
   });
 }
 
-module.exports = { server, lineIdFromLineNum };
+module.exports = { server, lineIdFromLineNum, _usage: usage, _seoulApi: seoulApi };

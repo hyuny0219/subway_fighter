@@ -1,5 +1,5 @@
 /* 오프라인 지원: 앱 파일은 캐시 우선(백그라운드 갱신), /api 는 항상 네트워크 */
-const CACHE = 'subway-fighter-v2';
+const CACHE = 'subway-fighter-v3';
 const ASSETS = ['./', 'index.html', 'style.css', 'data.js', 'schedule.js', 'app.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png'];
 
 self.addEventListener('install', (e) => {

@@ -124,8 +124,9 @@
     const badge = $('sourceBadge');
     if (source === 'live') {
       badge.className = 'badge live';
-      badge.textContent = '실시간';
-      badge.title = '서울 열린데이터광장 실시간 열차 위치 (약 15초 간격 갱신)';
+      const age = Math.max(0, Math.round((Date.now() - state.live.at) / 1000));
+      badge.textContent = age < 45 ? '실시간' : `실시간 · ${age < 3600 ? Math.round(age / 60) + '분' : '1시간+'} 전`;
+      badge.title = '서울 열린데이터광장 실시간 열차 위치. 하루 1,000회 호출 한도에 맞춰 자동으로 갱신 간격을 조절합니다.';
     } else {
       badge.className = 'badge';
       badge.textContent = error ? '예상 위치 (실시간 연결 실패)' : '예상 위치';
@@ -208,7 +209,7 @@
     const line = lineById[state.lineId];
     if (!state.realtimeAvailable || !line.api) return;
     if (document.visibilityState === 'hidden') {
-      liveTimer = setTimeout(refreshLive, 15000);
+      liveTimer = setTimeout(refreshLive, 30000);
       return;
     }
     try {
@@ -216,13 +217,15 @@
       const j = await r.json();
       if (line.id !== state.lineId) return;
       if (!j.ok) throw new Error(j.error || '실시간 API 오류');
-      state.live = { lineId: line.id, at: Date.now(), trains: mapLivePositions(line, j.items) };
+      state.live = { lineId: line.id, at: j.at || Date.now(), trains: mapLivePositions(line, j.items) };
+      if (j.usage) state.usage = j.usage;
     } catch (e) {
       if (line.id !== state.lineId) return;
       state.live = { lineId: line.id, at: Date.now(), error: e.message, trains: [] };
     }
     renderTrains();
-    liveTimer = setTimeout(refreshLive, 15000);
+    // 서버가 하루 호출 한도에 맞춰 실제 API 호출 간격을 조절하므로, 여기서는 30초마다 묻기만 한다
+    liveTimer = setTimeout(refreshLive, 30000);
   }
 
   /* ---------- 역 상세 패널 ---------- */
@@ -391,9 +394,9 @@
       const r = await fetch('/api/arrival?station=' + encodeURIComponent(apiStationName(name)));
       const j = await r.json();
       if (!j.ok) throw new Error(j.error || '실시간 API 오류');
-      arrivalCache = { station: name, at: Date.now(), items: j.items };
+      arrivalCache = { station: name, fetchedAt: Date.now(), at: j.at || Date.now(), items: j.items };
     } catch (e) {
-      arrivalCache = { station: name, at: Date.now(), items: [], error: e.message };
+      arrivalCache = { station: name, fetchedAt: Date.now(), at: Date.now(), items: [], error: e.message };
     }
     if (state.station === name) renderArrival(true);
   }
@@ -403,7 +406,7 @@
     if (!name) return;
     const box = $('tab-arrival');
     const lines = linesAtStation(state.city, name);
-    const fresh = arrivalCache && arrivalCache.station === name && Date.now() - arrivalCache.at < 20000;
+    const fresh = arrivalCache && arrivalCache.station === name && Date.now() - arrivalCache.fetchedAt < 30000;
     if (!fromFetch && !fresh) fetchArrival(name);
 
     const { min, dayType } = SD.nowKST();
@@ -428,15 +431,18 @@
           ${g.list
             .slice(0, 3)
             .map((it) => {
-              const sec = Number(it.barvlDt) || 0;
-              const when = sec > 0 ? `${Math.floor(sec / 60)}분 ${sec % 60}초` : it.arvlMsg2 || '';
+              // 데이터를 받은 뒤 흐른 시간만큼 빼서 표시
+              const raw = Number(it.barvlDt) || 0;
+              const sec = raw > 0 ? Math.max(0, raw - Math.round((Date.now() - arrivalCache.at) / 1000)) : 0;
+              const when = sec > 0 ? `${Math.floor(sec / 60)}분 ${sec % 60}초` : raw > 0 ? '곧 도착' : it.arvlMsg2 || '';
               const dest = (it.trainLineNm || '').split('-')[0].trim();
               const exp = it.btrainSttus && it.btrainSttus !== '일반' ? ` · ${esc(it.btrainSttus)}` : '';
               return `<div class="arr-item"><div>${esc(dest)}${exp}<div class="sub">${esc(it.arvlMsg3 || '')} ${sec > 0 ? '· ' + esc(it.arvlMsg2 || '') : ''}</div></div><div class="when">${esc(when)}</div></div>`;
             })
             .join('')}</div>`;
       }
-      html += `<p class="note">실시간 정보 · 서울 열린데이터광장 · ${new Date(arrivalCache.at).toLocaleTimeString('ko-KR')} 기준</p>`;
+      const ageSec = Math.round((Date.now() - arrivalCache.at) / 1000);
+      html += `<p class="note">실시간 정보 · 서울 열린데이터광장 · ${new Date(arrivalCache.at).toLocaleTimeString('ko-KR')} 기준${ageSec >= 45 ? ` (${Math.round(ageSec / 60)}분 전 데이터 — 하루 호출 한도 절약 중)` : ''}</p>`;
     } else {
       if (fresh && arrivalCache.error) html += `<p class="note err">실시간 도착 정보를 불러오지 못했어요: ${esc(arrivalCache.error)}</p>`;
       let usedOfficial = false;
@@ -724,9 +730,10 @@
     tick();
     setInterval(tick, 1000);
     // 패널 주기적 갱신 (도착 정보 20초, 시간표 하이라이트 1분)
+    // 도착 패널이 보일 때만 갱신 (숨겨진 탭/시간표 탭에서는 호출하지 않음)
     setInterval(() => {
-      if (state.station) renderArrival();
-    }, 20000);
+      if (state.station && state.tab === 'arrival' && document.visibilityState === 'visible') renderArrival();
+    }, 30000);
     setInterval(() => {
       if (state.station && state.tab === 'timetable') renderTimetable();
     }, 60000);
