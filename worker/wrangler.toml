@@ -1,0 +1,14 @@
+# Cloudflare Worker 설정 — 배포: (이 폴더에서) npx wrangler deploy
+name = "subway-fighter-api"
+main = "index.mjs"
+# 2024-09-02 이후 날짜여야 서울시 일반 API(8088 포트) 호출이 가능 (allow_custom_ports)
+compatibility_date = "2025-06-01"
+
+[vars]
+# 이 주소에서 온 요청만 허용 (쉼표로 여러 개). localhost 는 항상 허용.
+ALLOWED_ORIGINS = "https://hyuny0219.github.io"
+SEOUL_API_DAILY_LIMIT = "1000"
+
+# 하루 호출 수 집계용. id 가 없으면 첫 배포 때 Wrangler 가 자동으로 만들어 줍니다.
+[[kv_namespaces]]
+binding = "USAGE"

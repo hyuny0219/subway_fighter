@@ -1,0 +1,3 @@
+# 로컬 테스트용 (npx wrangler dev). 이 파일을 .dev.vars 로 복사해 키를 넣으세요. (.dev.vars 는 git 에 올리지 않음)
+SEOUL_API_KEY=실시간키
+SEOUL_OPENAPI_KEY=일반인증키

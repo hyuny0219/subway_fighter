@@ -42,22 +42,57 @@ SEOUL_OPENAPI_KEY=일반인증키
 
 공식 시간표가 없는 역·노선(서울시 데이터 미제공)은 자동으로 예상 시간표로 표시됩니다.
 
-## 휴대폰에서 쓰기
+## GitHub Pages 배포 (화면) + Cloudflare Worker (API 중계)
 
-1. **같은 Wi-Fi에서 바로 쓰기** — PC에서 `npm start` 하면 콘솔에 `휴대폰(같은 Wi-Fi): http://192.168.x.x:3000` 주소가 나옵니다. 휴대폰 브라우저로 열면 됩니다.
-2. **어디서나 쓰기(추천)** — HTTPS 를 지원하는 곳(Render, Fly.io, Railway, 자체 서버 등)에 배포합니다.
-   ```bash
-   docker build -t subway-fighter .
-   docker run -p 3000:3000 -e SEOUL_API_KEY=... -e SEOUL_OPENAPI_KEY=... subway-fighter
-   ```
-3. **홈 화면에 앱으로 설치** — HTTPS 주소에서 열고
-   - Android(Chrome): 상단의 「앱 설치」 버튼 또는 메뉴 → 홈 화면에 추가
-   - iPhone(Safari): 공유 버튼 → 홈 화면에 추가
+GitHub Pages 는 정적 파일만 올릴 수 있어서, 서울시 API 키를 숨기고 대신 호출하는 부분은 **Cloudflare Worker**(무료)가 맡습니다.
 
-   설치하면 주소창 없이 전체 화면으로 열리고, 오프라인에서도 노선도와 예상 시간표를 볼 수 있습니다.
-   (서비스 워커는 브라우저 정책상 HTTPS 또는 localhost 에서만 동작합니다. 1번처럼 `http://192.168…` 로 접속하면 설치·오프라인 기능 없이 일반 웹페이지로 동작합니다.)
+```
+휴대폰/PC 브라우저 ──▶ GitHub Pages (public/)            https://hyuny0219.github.io/subway_fighter/
+                 └──▶ Cloudflare Worker (worker/)      https://subway-fighter-api.<계정>.workers.dev
+                              └──▶ 서울 열린데이터광장 API (키는 Worker 비밀값으로만 보관)
+```
 
-`public/` 폴더만 정적 호스팅(GitHub Pages 등)해도 노선도·예상 시간표는 동작합니다(실시간 제외).
+### 1) Cloudflare Worker 배포 (PC에서 한 번)
+
+```bash
+cd worker
+npx wrangler login                          # 브라우저에서 Cloudflare 로그인/가입
+npx wrangler secret put SEOUL_API_KEY       # 실시간 지하철 키 붙여넣기
+npx wrangler secret put SEOUL_OPENAPI_KEY   # 일반 인증키 붙여넣기
+npx wrangler deploy                         # 끝나면 https://subway-fighter-api.<계정>.workers.dev 주소 출력
+```
+
+- 처음 `secret put` 할 때 Worker 가 아직 없으면 새로 만들지 물어봅니다 → `Y`.
+- 하루 호출 수를 세는 KV 저장소(`USAGE`)는 첫 `deploy` 때 자동으로 만들어집니다(물어보면 `Y`).
+- 확인: 출력된 주소 뒤에 `/api/status` 를 붙여 열면 `"realtime":true,"timetable":true` 가 나와야 합니다.
+- 다른 주소(커스텀 도메인 등)에서 쓰려면 `worker/wrangler.toml` 의 `ALLOWED_ORIGINS` 에 추가하세요.
+
+### 2) GitHub Pages 켜기
+
+1. 저장소 **Settings › Pages › Build and deployment › Source** 를 **GitHub Actions** 로 선택
+2. **Settings › Secrets and variables › Actions › Variables** 탭 › **New repository variable**
+   - Name: `SUBWAY_API_BASE`
+   - Value: 1)에서 받은 Worker 주소 (예: `https://subway-fighter-api.<계정>.workers.dev`)
+3. **Actions › Deploy to GitHub Pages › Run workflow** (이후에는 `public/` 이 바뀌어 기본 브랜치에 올라가면 자동 배포)
+
+배포되면 `https://hyuny0219.github.io/subway_fighter/` 에서 열립니다. Worker 없이 배포해도 노선도·예상 위치·예상 시간표는 동작합니다.
+
+### 휴대폰에 앱처럼 설치
+
+Pages 주소(HTTPS)를 휴대폰에서 열고
+- Android(Chrome): 상단의 「앱 설치」 버튼 또는 메뉴 → 홈 화면에 추가
+- iPhone(Safari): 공유 버튼 → 홈 화면에 추가
+
+주소창 없이 전체 화면으로 열리고, 오프라인에서도 노선도와 예상 시간표를 볼 수 있습니다.
+
+## 다른 배포 방법
+
+- **같은 Wi-Fi에서 바로**: PC에서 `npm start` → 콘솔에 나오는 `http://192.168.x.x:3000` 을 휴대폰에서 열기 (HTTPS 가 아니어서 설치·오프라인 기능은 없음)
+- **Node 서버 하나로**: Docker 로 아무 서버에나 (Render, Fly.io 등)
+  ```bash
+  docker build -t subway-fighter .
+  docker run -p 3000:3000 -e SEOUL_API_KEY=... -e SEOUL_OPENAPI_KEY=... subway-fighter
+  ```
 
 ## 주의
 
@@ -68,7 +103,11 @@ SEOUL_OPENAPI_KEY=일반인증키
 ## 구조
 
 ```
-server.js          정적 파일 + 서울시 API 프록시 (/api/status, /api/position, /api/arrival, /api/timetable)
+api/core.mjs       서울시 API 중계 로직 (호출 한도 관리, 공식 시간표) — Node 서버와 Worker 공용
+server.js          로컬/자체 서버: 정적 파일 + /api/* (api/core.mjs 사용)
+worker/            Cloudflare Worker: GitHub Pages 용 /api/* (api/core.mjs 사용)
+.github/workflows/pages.yml  public/ → GitHub Pages 배포
+public/config.js   API 중계 주소 (Pages 배포 시 SUBWAY_API_BASE 로 자동 설정)
 public/data.js     노선·역·운행 정보
 public/schedule.js 예상 시간표 / 열차 위치 계산
 public/app.js      화면

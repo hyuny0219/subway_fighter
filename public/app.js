@@ -4,6 +4,8 @@
   const SD = window.Schedule;
   const $ = (id) => document.getElementById(id);
   const ROW = 46; // CSS --row 와 동일
+  const API = String(window.SUBWAY_API_BASE || '').replace(/\/$/, ''); // config.js
+  const apiFetch = (path) => fetch(API + path).then((r) => r.json());
 
   const allLines = CITIES.flatMap((c) => c.lines);
   const lineById = Object.fromEntries(allLines.map((l) => [l.id, l]));
@@ -213,8 +215,7 @@
       return;
     }
     try {
-      const r = await fetch('/api/position?line=' + encodeURIComponent(line.api));
-      const j = await r.json();
+      const j = await apiFetch('/api/position?line=' + encodeURIComponent(line.api));
       if (line.id !== state.lineId) return;
       if (!j.ok) throw new Error(j.error || '실시간 API 오류');
       state.live = { lineId: line.id, at: j.at || Date.now(), trains: mapLivePositions(line, j.items) };
@@ -391,8 +392,7 @@
     const lines = linesAtStation(state.city, name).filter((l) => l.subwayId);
     if (!lines.length) return;
     try {
-      const r = await fetch('/api/arrival?station=' + encodeURIComponent(apiStationName(name)));
-      const j = await r.json();
+      const j = await apiFetch('/api/arrival?station=' + encodeURIComponent(apiStationName(name)));
       if (!j.ok) throw new Error(j.error || '실시간 API 오류');
       arrivalCache = { station: name, fetchedAt: Date.now(), at: j.at || Date.now(), items: j.items };
     } catch (e) {
@@ -500,8 +500,7 @@
     if (!e) {
       e = { status: 'loading' };
       official.set(k, e);
-      fetch(`/api/timetable?line=${encodeURIComponent(line.id)}&station=${encodeURIComponent(station)}&day=${day}`)
-        .then((r) => r.json())
+      apiFetch(`/api/timetable?line=${encodeURIComponent(line.id)}&station=${encodeURIComponent(station)}&day=${day}`)
         .then((j) => {
           if (!j.ok) throw new Error(j.error || '공식 시간표 오류');
           e.data = j;
@@ -715,8 +714,7 @@
 
   async function init() {
     try {
-      const r = await fetch('/api/status');
-      const j = await r.json();
+      const j = await apiFetch('/api/status');
       state.realtimeAvailable = Boolean(j.realtime);
       state.timetableAvailable = Boolean(j.timetable);
     } catch {

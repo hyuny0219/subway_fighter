@@ -1,0 +1,52 @@
+# public/ 폴더를 GitHub Pages 로 배포합니다.
+# 저장소 변수 SUBWAY_API_BASE (Cloudflare Worker 주소)가 있으면 config.js 에 넣어 실시간·공식 시간표를 켭니다.
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    paths:
+      - 'public/**'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    # 기본 브랜치에 올라온 변경만 배포
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check data and timetable engine
+        run: node test/run.js
+
+      - name: Build site
+        env:
+          SUBWAY_API_BASE: ${{ vars.SUBWAY_API_BASE }}
+        run: |
+          cp -r public _site
+          if [ -n "$SUBWAY_API_BASE" ]; then
+            printf 'window.SUBWAY_API_BASE = %s;\n' "$(node -e 'console.log(JSON.stringify(process.argv[1]))' "$SUBWAY_API_BASE")" > _site/config.js
+            echo "API: $SUBWAY_API_BASE"
+          else
+            echo "SUBWAY_API_BASE 미설정 → 예상 정보 모드로 배포"
+          fi
+
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v5

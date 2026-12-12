@@ -36,8 +36,35 @@ assert.strictEqual(SD.stationTimes(l2, seg, seg.stations.length - 1, 'weekday', 
 assert.strictEqual(SD.fmt(1470), '00:30');
 console.log(`OK — ${CITIES.length}개 지역, ${lines}개 노선 검증 완료`);
 
-// 공식 시간표 API 노선명 매핑
-const { lineIdFromLineNum } = require('../server.js');
-const cases = { '01호선': 's1', '02호선': 's2', '09호선': 's9', '경의선': 'gj', '공항철도': 'ar', '경춘선': 'gc', '수인분당선': 'sb', '신분당선': 'sbd', '우이신설경전철': 'ui', '서해선': 'sh', '신림선': 'sl', 'GTX-A': 'gtxa', '인천선': 'ic1', '인천2호선': 'ic2' };
-for (const [k, v] of Object.entries(cases)) assert.strictEqual(lineIdFromLineNum(k), v, k);
-console.log('OK — 공식 시간표 노선 매핑');
+// 공식 시간표 API 노선명 매핑 + 실시간 호출 한도 관리 (api/core.mjs)
+(async () => {
+  const core = await import('../api/core.mjs');
+  const cases = { '01호선': 's1', '02호선': 's2', '09호선': 's9', '경의선': 'gj', '공항철도': 'ar', '경춘선': 'gc', '수인분당선': 'sb', '신분당선': 'sbd', '우이신설경전철': 'ui', '서해선': 'sh', '신림선': 'sl', 'GTX-A': 'gtxa', '인천선': 'ic1', '인천2호선': 'ic2' };
+  for (const [k, v] of Object.entries(cases)) assert.strictEqual(core.lineIdFromLineNum(k), v, k);
+  // 앱의 수도권 노선 id 와 일치
+  assert.deepStrictEqual([...core.CAPITAL_LINE_IDS].sort(), CITIES[0].lines.map((l) => l.id).sort());
+  console.log('OK — 공식 시간표 노선 매핑');
+
+  let calls = 0;
+  const fakeFetch = async () => {
+    calls++;
+    return new Response(JSON.stringify({ errorMessage: { code: 'INFO-000' }, realtimePositionList: [{ statnNm: '강남' }] }));
+  };
+  const api = core.createApi({ apiKey: 'k', dailyLimit: 5, fetch: fakeFetch });
+  const p = new URLSearchParams({ line: '2호선' });
+  const r1 = await api.handle('/api/position', p);
+  const r2 = await api.handle('/api/position', p); // 30초 공유 캐시
+  assert(r1.body.ok && r2.body.ok && calls === 1, '캐시 공유');
+  const real = Date.now;
+  Date.now = () => real() + 40_000; // 40초 뒤: 한도 5회 → 호출 간격이 길어 마지막 데이터 재사용
+  const r3 = await api.handle('/api/position', p);
+  assert(r3.body.stale && calls === 1, '간격 조절');
+  Date.now = real;
+  await api.store.putUsage({ ...(await api.store.getUsage(new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10))), count: 5 });
+  const r4 = await api.handle('/api/arrival', new URLSearchParams({ station: '서울' }));
+  assert(!r4.body.ok && r4.body.quota && calls === 1, '한도 초과');
+  console.log('OK — 실시간 호출 한도 관리');
+})().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

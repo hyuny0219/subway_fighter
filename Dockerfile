@@ -1,6 +1,7 @@
 FROM node:22-alpine
 WORKDIR /app
 COPY package.json server.js ./
+COPY api ./api
 COPY public ./public
 ENV PORT=3000
 EXPOSE 3000
