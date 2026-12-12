@@ -2,13 +2,14 @@
  * 칸별 혼잡도
  *  - 실시간: SK Open API (서버/Worker 의 /api/congestion, SK 키가 있을 때)
  *  - 추정: 실시간 값이 없을 때 시간대·요일·노선·운행 위치의 일반적인 패턴으로 계산한 대략값
- * 혼잡도 % 는 정원 대비 탑승 인원 (100% = 좌석이 차고 손잡이를 잡고 설 정도)
+ *  - 통계: SK 통계 칸 혼잡도 (진입 역·방향·요일·10분 단위 평균)
+ * 단계 기준은 SK 혼잡도 지표(%) 범위에 맞춤: 여유 ~39, 보통 40~69, 주의 70~84, 혼잡 85~
  */
 (function () {
   const LEVELS = [
-    { max: 80, key: 'free', label: '여유', color: '#22c55e' },
-    { max: 130, key: 'normal', label: '보통', color: '#eab308' },
-    { max: 150, key: 'busy', label: '주의', color: '#f97316' },
+    { max: 39, key: 'free', label: '여유', color: '#22c55e' },
+    { max: 69, key: 'normal', label: '보통', color: '#eab308' },
+    { max: 84, key: 'busy', label: '주의', color: '#f97316' },
     { max: Infinity, key: 'jam', label: '혼잡', color: '#ef4444' },
   ];
   const level = (pct) => LEVELS.find((l) => pct <= l.max);
@@ -57,12 +58,12 @@
     const len = Math.max(1, seg.stations.length - 1);
     const along = Math.sin(Math.PI * Math.min(1, Math.max(0, train.pos / len))); // 노선 가운데일수록 붐빔
     const lf = line.city === 'capital' ? LINE_FACTOR[line.id] || 0.9 : 0.7;
-    const base = timeBase(min, dayType) * lf * (0.65 + 0.45 * along);
+    const base = timeBase(min, dayType) * 0.62 * lf * (0.65 + 0.45 * along);
     const rnd = seeded(`${line.id}:${train.trainNo}:${Math.floor(min / 10)}`);
     const cars = [];
     for (let i = 0; i < n; i++) {
       const profile = 0.82 + 0.3 * Math.sin((Math.PI * (i + 0.5)) / n); // 가운데 칸이 더 붐빔
-      cars.push(Math.max(5, Math.round(base * profile * (0.9 + rnd() * 0.2))));
+      cars.push(Math.max(3, Math.round(base * profile * (0.9 + rnd() * 0.2))));
     }
     return cars;
   }

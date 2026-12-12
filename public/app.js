@@ -762,6 +762,68 @@
     if (state.trainKey) renderTrainPanel();
   }
 
+  /* SK 통계 칸 혼잡도 */
+  const STAT_LINES = new Set(['s1', 's2', 's3', 's4', 's5', 's6', 's7', 's8', 's9', 'sbd']);
+  const statCache = new Map(); // key → { status, data, error }
+
+  /** 열차가 들어가는(또는 서 있는) 역과 그 직전 역, 지금 요일·시각 */
+  function statQuery(line, t) {
+    const seg = line.segments[t.seg];
+    const n = seg.stations.length;
+    let i = t.status === 'arrive' || Math.abs(t.pos - Math.round(t.pos)) < 0.05 ? Math.round(t.pos) : t.dir > 0 ? Math.ceil(t.pos) : Math.floor(t.pos);
+    let p = i - t.dir;
+    if (seg.loop) {
+      if (p < 0) p = n - 2;
+      if (p > n - 1) p = 1;
+    }
+    if (p < 0 || p > n - 1) p = i + t.dir; // 기점: 반대쪽 이웃으로 방향만 맞춤
+    const d = new Date(Date.now() + 9 * 3600 * 1000);
+    const hh = d.getUTCHours();
+    if (hh < 5) return null; // 통계는 05~23시
+    return {
+      line: line.id,
+      station: seg.stations[i],
+      prev: seg.stations[p],
+      express: Boolean(t.express),
+      dow: ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'][d.getUTCDay()],
+      hh: String(hh).padStart(2, '0'),
+      mm: String(Math.floor(d.getUTCMinutes() / 10) * 10).padStart(2, '0'),
+    };
+  }
+  function getStat(q) {
+    const k = `${q.line}|${q.station}|${q.dow}|${q.hh}`;
+    let e = statCache.get(k);
+    if (!e) {
+      e = { status: 'loading' };
+      statCache.set(k, e);
+      apiFetch(`/api/congestion/stat?line=${q.line}&station=${encodeURIComponent(q.station)}&dow=${q.dow}&hh=${q.hh}`)
+        .then((j) => {
+          if (!j.ok) throw new Error(j.error || 'SK 통계 혼잡도 오류');
+          Object.assign(e, { status: 'ok', data: j });
+        })
+        .catch((err) => {
+          Object.assign(e, { status: 'error', error: err.message });
+          setTimeout(() => statCache.delete(k), 5 * 60000);
+        })
+        .finally(() => state.trainKey && renderTrainPanel());
+    }
+    return e;
+  }
+  /** 직전 역(진입 방향)과 급행 여부가 맞는 통계, 그 안에서 지금 10분대 */
+  function pickStat(data, q) {
+    const list = data.stat || [];
+    const prev = norm(q.prev);
+    let cand = list.filter((x) => x.prev === prev && x.express === q.express);
+    if (!cand.length) cand = list.filter((x) => x.prev === prev);
+    const guess = !cand.length;
+    if (guess) cand = list.filter((x) => x.express === q.express);
+    if (!cand.length) cand = list;
+    const rows = cand.find((x) => x.data && x.data.length);
+    if (!rows) return null;
+    const row = rows.data.find((d) => d.mm === q.mm) || rows.data.reduce((a, b) => (Math.abs(+b.mm - +q.mm) < Math.abs(+a.mm - +q.mm) ? b : a));
+    return row && row.cars.length ? { cars: row.cars, mm: row.mm, guess } : null;
+  }
+
   function trainLocation(line, t) {
     const seg = line.segments[t.seg];
     const i = Math.round(t.pos);
@@ -796,34 +858,57 @@
     let source = '';
     let note = '';
     const canLive = state.congestionAvailable && t.source === 'live' && skLineNum(line) && t.trainNo;
+    let liveNote = '';
     if (canLive) {
       const hit = congCache.get(`${skLineNum(line)}:${t.trainNo}`);
       if (!hit || (!hit.loading && Date.now() - hit.at >= 60000)) fetchCongestion(line, t);
       if (hit && hit.data && hit.data.ok && hit.data.cars.length) {
         cars = hit.data.cars;
         source = 'live';
-        note = `SK Open API 실시간 칸 혼잡도 · ${new Date(hit.data.at || hit.at).toLocaleTimeString('ko-KR', { timeZone: 'Asia/Seoul' })} 기준`;
+        note = `SK 실시간 칸 혼잡도 · ${new Date(hit.data.at || hit.at).toLocaleTimeString('ko-KR', { timeZone: 'Asia/Seoul' })} 기준`;
       } else if (hit && hit.loading) {
-        $('trainCong').innerHTML = '<p class="note">실시간 혼잡도를 불러오는 중…</p>';
+        $('trainCong').innerHTML = '<p class="note">혼잡도를 불러오는 중…</p>';
         return;
       } else if (hit && hit.data) {
         const d = hit.data;
-        const why = String(d.code) === '-101' || /invalid train/i.test(d.error || '')
-          ? 'SK에 이 열차의 실시간 칸 혼잡도가 없어요 (SK 실시간 칸 혼잡도는 일부 노선·열차만 제공)'
-          : `실시간 혼잡도를 받지 못했어요${d.error ? ` (${esc(d.error)})` : ''}`;
-        note = `${why}${d.train ? ` · 열차 전체 혼잡도 ${d.train}%` : ''}. `;
+        liveNote = String(d.code) === '-101' || /invalid train/i.test(d.error || '')
+          ? 'SK 실시간 칸 혼잡도에 이 열차 정보가 없어'
+          : `SK 실시간 칸 혼잡도를 받지 못해${d.error ? ` (${esc(d.error)})` : ''}`;
       }
-    } else if (t.source !== 'live') {
-      note = '실시간 열차 위치가 아니어서 ';
-    } else if (!skLineNum(line)) {
-      note = '이 노선은 실시간 칸 혼잡도 제공 대상(서울 1~9호선)이 아니어서 ';
-    } else if (!state.congestionAvailable) {
-      note = 'SK 혼잡도 API 키가 설정되지 않아 ';
     }
+
+    // 실시간이 없으면 SK 통계 칸 혼잡도 (이 열차가 들어가는 역·방향, 지금 요일·10분대)
+    if (!cars && state.congestionAvailable && STAT_LINES.has(line.id)) {
+      const q = statQuery(line, t);
+      if (q) {
+        const e = getStat(q);
+        if (e.status === 'loading') {
+          $('trainCong').innerHTML = '<p class="note">혼잡도를 불러오는 중…</p>';
+          return;
+        }
+        if (e.status === 'ok') {
+          const pick = pickStat(e.data, q);
+          if (pick) {
+            cars = pick.cars;
+            source = 'stat';
+            note = `${liveNote ? liveNote + ' ' : ''}<b>SK 통계 칸 혼잡도</b>를 보여줍니다: ${esc(q.station)}역에 ${esc(q.prev)} 방향에서 들어오는 열차의 ${
+              { MON: '월', TUE: '화', WED: '수', THU: '목', FRI: '금', SAT: '토', SUN: '일' }[q.dow]
+            }요일 ${q.hh}:${pick.mm} 평균${pick.guess ? ' (방향 추정)' : ''}${e.data.period ? ` · 집계 ${e.data.period.replace(/(\d{4})(\d{2})(\d{2})/g, '$1.$2.$3')}` : ''}.`;
+          }
+        } else if (e.status === 'error') {
+          liveNote = `${liveNote ? liveNote + ', ' : ''}SK 통계 혼잡도도 받지 못해 (${esc(e.error)})`;
+        }
+      }
+    }
+
     if (!cars) {
+      if (liveNote) note = liveNote + ' ';
+      else if (!state.congestionAvailable) note = 'SK 혼잡도 API 키가 설정되지 않아 ';
+      else if (!STAT_LINES.has(line.id)) note = '이 노선은 SK 칸 혼잡도 제공 대상(수도권 1~9호선·신분당선)이 아니어서 ';
+      else note = '이 시간대(05~23시 외)에는 통계가 없어 ';
       cars = Congestion.estimate(line, t, min, dayType);
       source = 'est';
-      note += '시간대·노선별 일반적인 패턴으로 계산한 <b>추정치</b>입니다. 실제와 다를 수 있어요.';
+      note += '시간대·노선별 일반적인 패턴으로 계산한 <b>추정치</b>를 보여줍니다. 실제와 다를 수 있어요.';
     }
     renderCars(cars, source, note);
   }
@@ -834,7 +919,7 @@
     const blocks = cars
       .map((v, i) => {
         const lv = Congestion.level(v);
-        const h = Math.max(8, Math.min(100, (v / 180) * 100));
+        const h = Math.max(6, Math.min(100, (v / 120) * 100));
         return `<div class="car" title="${i + 1}번 칸 ${v}% (${lv.label})">
           <div class="car-box"><div class="car-fill" style="height:${h}%;background:${lv.color}"></div><span>${v}%</span></div>
           <div class="car-no">${i + 1}</div><div class="car-lv" style="color:${lv.color}">${lv.label}</div></div>`;
@@ -843,12 +928,12 @@
     const avg = Math.round(cars.reduce((a, b) => a + b, 0) / cars.length);
     const lvAvg = Congestion.level(avg);
     $('trainCong').innerHTML = `
-      <div class="cong-sum"><span class="src ${source === 'live' ? 'official' : ''}">${source === 'live' ? '실시간' : '추정'}</span>
+      <div class="cong-sum"><span class="src ${source === 'live' ? 'official' : source === 'stat' ? 'stat' : ''}">${source === 'live' ? '실시간' : source === 'stat' ? '통계' : '추정'}</span>
         열차 평균 <b style="color:${lvAvg.color}">${avg}% ${lvAvg.label}</b> · 가장 여유로운 칸 <b>${best.join(', ')}번</b></div>
       <div class="cars">${blocks}</div>
-      <div class="cong-legend">${Congestion.LEVELS.map((l, i) => `<span><i style="background:${l.color}"></i>${l.label} ${i === 0 ? '~80%' : i === 3 ? '150%~' : `~${l.max}%`}</span>`).join('')}</div>
+      <div class="cong-legend">${Congestion.LEVELS.map((l, i) => `<span><i style="background:${l.color}"></i>${l.label} ${i === 3 ? `${Congestion.LEVELS[2].max + 1}%~` : `~${l.max}%`}</span>`).join('')}</div>
       <p class="note">${note}</p>
-      <p class="note">혼잡도 % = 정원 대비 탑승 인원 (100% ≈ 좌석이 다 차고 손잡이를 잡고 서 있는 정도). 칸 번호 순서는 제공 데이터 기준입니다.</p>`;
+      <p class="note">혼잡도 %는 SK 혼잡도 지표 기준(높을수록 붐빔)이며, 칸 번호 순서는 제공 데이터 기준입니다.</p>`;
   }
 
   /* ---------- 길찾기 ---------- */

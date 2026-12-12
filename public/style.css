@@ -38,6 +38,7 @@ body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; }
 .tt-src { margin-bottom: 4px; }
 .src { display: inline-block; font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 6px; background: #374151; margin-right: 6px; }
 .src.official { background: #065f46; color: #d1fae5; }
+.src.stat { background: #1e3a8a; color: #dbeafe; }
 .tt-table td.m span { vertical-align: top; text-align: center; }
 .tt-table td.m span small { display: block; font-size: 9px; line-height: 1; color: var(--muted); text-align: center; }
 .tt-table td.m span.ex { color: #f87171; font-weight: 800; }

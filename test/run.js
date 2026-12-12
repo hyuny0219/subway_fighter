@@ -119,6 +119,25 @@ console.log('OK — 칸별 혼잡도 추정');
   const c2 = await sk2.handle('/api/congestion', new URLSearchParams({ line: '2', train: '3215' }));
   assert(c2.body.ok && tried.join() === '3215,2215' && c2.body.trainY === '2215', 'SK 열차번호 재시도 ' + tried);
   console.log('OK — SK 칸 혼잡도 중계');
+
+  // SK 통계 칸 혼잡도: FR_CODE 경로 실패 시 노선명·역명 경로로
+  const urls = [];
+  const st = core.createApi({
+    skKey: 'sk',
+    fetch: async (url) => {
+      urls.push(url);
+      if (url.includes('/transit/')) {
+        return new Response(JSON.stringify({ status: { code: '00' }, contents: { stationName: '강남역', stat: [{ prevStationName: '교대역', startStationName: '시청역', endStationName: '시청역', updnLine: 0, directAt: 0, data: [{ mm: '10', congestionCar: [40, 50] }] }] } }));
+      }
+      return new Response('{}', { status: 404 });
+    },
+  });
+  const sc = await st.handle('/api/congestion/stat', new URLSearchParams({ line: 's2', station: '강남', dow: 'FRI', hh: '08' }));
+  assert(sc.body.ok && sc.body.stat[0].prev === '교대' && sc.body.stat[0].data[0].cars.join() === '40,50', 'SK 통계 ' + JSON.stringify(sc.body));
+  assert(urls[0].includes('routeNm=2%ED%98%B8%EC%84%A0') && urls[0].includes('stationNm=%EA%B0%95%EB%82%A8%EC%97%AD'), urls[0]);
+  const bad = await st.handle('/api/congestion/stat', new URLSearchParams({ line: 'ar', station: '서울역', dow: 'FRI', hh: '08' }));
+  assert(!bad.body.ok, '공항철도는 미지원');
+  console.log('OK — SK 통계 칸 혼잡도 중계');
 })().catch((e) => {
   console.error(e);
   process.exit(1);
