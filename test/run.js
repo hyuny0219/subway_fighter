@@ -61,8 +61,9 @@ const peak = C.estimate(line2, { seg: 0, pos: 20, trainNo: '2201' }, 8 * 60, 'we
 const night = C.estimate(line2, { seg: 0, pos: 20, trainNo: '2201' }, 23.5 * 60, 'weekday');
 assert.strictEqual(peak.length, 10);
 assert(peak.reduce((a, b) => a + b) > night.reduce((a, b) => a + b), '출근 시간이 더 혼잡');
-assert.strictEqual(C.level(60).label, '여유');
-assert.strictEqual(C.level(160).label, '혼잡');
+assert.strictEqual(C.level(30).label, '여유');
+assert.strictEqual(C.level(60).label, '보통');
+assert.strictEqual(C.level(90).label, '혼잡');
 console.log('OK — 칸별 혼잡도 추정');
 
 // 공식 시간표 API 노선명 매핑 + 실시간 호출 한도 관리 (api/core.mjs)
