@@ -19,6 +19,7 @@
   <header class="top">
     <div class="brand">🚇 지하철 파이터</div>
     <div class="top-right">
+      <button id="routeBtn" class="route-btn">🧭 길찾기</button>
       <button id="installBtn" class="install" hidden>앱 설치</button>
       <div class="clock" id="clock">--:--:--</div>
     </div>
@@ -32,6 +33,45 @@
     <ul id="searchResults" class="search-results" hidden></ul>
   </div>
   <nav class="favs" id="favs" hidden></nav>
+
+  <section class="route" id="route" hidden>
+    <div class="route-head">
+      <h2>🧭 길찾기</h2>
+      <button class="close" id="routeClose" aria-label="길찾기 닫기">✕</button>
+    </div>
+    <div class="route-inputs">
+      <div class="route-field">
+        <span class="dot-from">출발</span>
+        <input id="routeFrom" type="search" placeholder="출발역" autocomplete="off" />
+        <ul class="search-results" id="routeFromList" hidden></ul>
+      </div>
+      <button class="swap" id="routeSwap" aria-label="출발·도착 바꾸기">⇅</button>
+      <div class="route-field">
+        <span class="dot-to">도착</span>
+        <input id="routeTo" type="search" placeholder="도착역" autocomplete="off" />
+        <ul class="search-results" id="routeToList" hidden></ul>
+      </div>
+    </div>
+    <div class="route-opts">
+      <div class="seg-btns" id="routeMode">
+        <button data-mode="fast" class="active">최소 시간</button>
+        <button data-mode="few">최소 환승</button>
+      </div>
+      <div class="route-time">
+        <select id="routeWhen">
+          <option value="now">지금 출발</option>
+          <option value="at">출발 시각 지정</option>
+        </select>
+        <input id="routeTime" type="time" hidden />
+        <select id="routeDay" hidden>
+          <option value="weekday">평일</option>
+          <option value="sat">토요일</option>
+          <option value="sun">일요일·공휴일</option>
+        </select>
+      </div>
+    </div>
+    <div id="routeResult"></div>
+  </section>
   <div class="offline" id="offline" hidden>오프라인 상태입니다 — 노선도와 예상 시간표만 볼 수 있어요.</div>
 
   <main class="layout">
@@ -50,7 +90,7 @@
 
     <aside class="panel" id="panel">
       <div class="panel-empty" id="panelEmpty">
-        <p>노선도에서 <b>역</b>을 누르면<br />실시간 도착 정보와 시간표를 볼 수 있어요.</p>
+        <p>노선도에서 <b>역</b>을 누르면 도착 정보와 시간표를,<br /><b>열차</b>를 누르면 칸별 혼잡도를 볼 수 있어요.</p>
       </div>
       <div id="panelBody" hidden>
         <button class="sheet-handle" id="sheetHandle" aria-label="패널 크기 조절"><span></span></button>
@@ -58,6 +98,10 @@
           <button class="close" id="panelClose" aria-label="닫기">✕</button>
           <h2><span id="stName"></span> <button class="fav-btn" id="favBtn" aria-label="즐겨찾기">☆</button></h2>
           <div id="stLines" class="st-lines"></div>
+          <div class="st-route">
+            <button id="setFrom">출발역으로</button>
+            <button id="setTo">도착역으로</button>
+          </div>
         </div>
         <div class="tabs">
           <button data-tab="arrival" class="active">실시간 도착</button>
@@ -72,6 +116,16 @@
           <div id="ttBody"></div>
         </div>
       </div>
+      <div id="trainBody" hidden>
+        <button class="sheet-handle" id="trainHandle" aria-label="패널 크기 조절"><span></span></button>
+        <div class="panel-head">
+          <button class="close" id="trainClose" aria-label="닫기">✕</button>
+          <h2 id="trainTitle"></h2>
+          <div id="trainMeta" class="train-meta"></div>
+        </div>
+        <h3 class="sub-h">칸별 혼잡도</h3>
+        <div id="trainCong"></div>
+      </div>
     </aside>
   </main>
 
@@ -82,6 +136,8 @@
   <script src="config.js"></script>
   <script src="data.js"></script>
   <script src="schedule.js"></script>
+  <script src="route.js"></script>
+  <script src="congestion.js"></script>
   <script src="app.js"></script>
   <script>
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {

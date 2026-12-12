@@ -2,7 +2,7 @@
  * Cloudflare Worker — GitHub Pages 에 올린 화면을 위한 서울시 지하철 API 중계
  * 서울시 API 키는 Worker 비밀값(secret)으로만 보관되고 브라우저에는 노출되지 않는다.
  *
- * 비밀값:  SEOUL_API_KEY (실시간 지하철), SEOUL_OPENAPI_KEY (일반 인증키)
+ * 비밀값:  SEOUL_API_KEY (실시간 지하철), SEOUL_OPENAPI_KEY (일반 인증키), SK_OPEN_API_KEY (칸별 혼잡도, 선택)
  * 변수:    ALLOWED_ORIGINS (쉼표 구분, 예: https://hyuny0219.github.io), SEOUL_API_DAILY_LIMIT
  * KV:      USAGE — 하루 호출 수 집계 (여러 서버에 나뉘어 실행돼도 한도를 함께 셈)
  */
@@ -81,7 +81,7 @@ export default {
     }
     if (!cors.ok) return json(403, { ok: false, error: '허용되지 않은 출처입니다.' });
     if (request.method !== 'GET') return json(405, { ok: false, error: 'GET 만 지원합니다.' });
-    if (url.pathname === '/') return json(200, { ok: true, service: 'subway-fighter API', endpoints: ['/api/status', '/api/position', '/api/arrival', '/api/timetable'] });
+    if (url.pathname === '/') return json(200, { ok: true, service: 'subway-fighter API', endpoints: ['/api/status', '/api/position', '/api/arrival', '/api/timetable', '/api/congestion'] });
 
     if (!api) {
       api = createApi({
@@ -90,6 +90,7 @@ export default {
         openApiKey: env.SEOUL_OPENAPI_KEY,
         openApiBase: env.SEOUL_OPENAPI_BASE,
         dailyLimit: env.SEOUL_API_DAILY_LIMIT,
+        skKey: env.SK_OPEN_API_KEY,
         store: workerStore(env),
       });
     }

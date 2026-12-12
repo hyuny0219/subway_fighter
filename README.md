@@ -12,6 +12,8 @@
 | 시간표 | 수도권은 **서울시 공식 역별 열차 시간표 API**(행선지·급행 표시), 그 외 지역/키 미설정 시 예상 시간표. 요일(평일/토/일·공휴일) 선택, 다음 열차 강조 |
 | 모바일 | 홈 화면에 설치 가능한 앱(PWA), 하단 시트(손잡이 탭=확대, 아래로 끌기=닫기), 즐겨찾기 역, 오프라인에서도 노선도·예상 시간표 |
 | 역 검색 | 전국 역 이름 검색, 환승 노선 표시 |
+| 길찾기 | 출발역·도착역을 고르면 소요 시간, 도착 예정 시각, 환승·대기·도보 시간과 구간별 탑승 시각. 최소 시간/최소 환승, 출발 시각 지정 가능. 첫 열차 대기는 공식 시간표가 있으면 그것으로 계산 |
+| 칸별 혼잡도 | 노선도에서 열차를 누르면 칸별 혼잡도. 서울 1~9호선 실시간 열차는 **SK Open API 실시간 칸 혼잡도**(키 설정 시), 그 외에는 시간대·노선 패턴 기반 **추정치**(화면에 「추정」 표시) |
 
 ## 실행
 
@@ -30,6 +32,7 @@ npm start                                   # 실시간 위치·도착 + 공식 
 | --- | --- | --- |
 | `SEOUL_API_KEY` | 인증키 신청 → **실시간 지하철** 인증키 | 실시간 열차 위치·도착 (`swopenapi.seoul.go.kr`) |
 | `SEOUL_OPENAPI_KEY` | 인증키 신청 → **일반 인증키** | 공식 시간표: 「서울시 지하철역 정보」(역 코드) + 「서울시 역코드로 지하철역별 열차 시간표 정보 검색」 (`openapi.seoul.go.kr:8088`) |
+| `SK_OPEN_API_KEY` (선택) | [SK open API](https://openapi.sk.com) 가입 → 지하철 혼잡도 상품 사용 신청 → 앱 생성 후 **appKey** | 실시간 칸별 혼잡도 (`apis.openapi.sk.com/puzzle/subway/congestion/rltm/trains/…`). 무료 사용량·지원 노선은 SK 사이트에서 확인 |
 
 키는 프로젝트 폴더의 `.env` 파일에 넣어도 됩니다 (git 에 올라가지 않음). 개발 중에는 `npm run dev` 로 실행하면 파일 수정 시 서버가 자동 재시작됩니다.
 
@@ -59,6 +62,7 @@ cd worker
 npx wrangler login                          # 브라우저에서 Cloudflare 로그인/가입
 npx wrangler secret put SEOUL_API_KEY       # 실시간 지하철 키 붙여넣기
 npx wrangler secret put SEOUL_OPENAPI_KEY   # 일반 인증키 붙여넣기
+npx wrangler secret put SK_OPEN_API_KEY     # (선택) SK 칸 혼잡도 appKey
 npx wrangler deploy                         # 끝나면 https://subway-fighter-api.<계정>.workers.dev 주소 출력
 ```
 
@@ -111,6 +115,8 @@ public/config.js   API 중계 주소 (Pages 배포 시 SUBWAY_API_BASE 로 자�
 public/data.js     노선·역·운행 정보
 public/schedule.js 예상 시간표 / 열차 위치 계산
 public/app.js      화면
+public/route.js    길찾기 (경로 탐색 + 시간표 기반 소요 시간)
+public/congestion.js  칸별 혼잡도 단계·추정
 public/sw.js       오프라인 캐시 (PWA)
 public/manifest.webmanifest, public/icons/  홈 화면 설치용
 test/run.js        데이터·계산 검증 (npm test)

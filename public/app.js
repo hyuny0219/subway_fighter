@@ -20,6 +20,9 @@
     ttDir: null,
     realtimeAvailable: false,
     timetableAvailable: false,
+    congestionAvailable: false,
+    trainKey: null, // 선택한 열차
+    route: { from: null, to: null, mode: 'fast' },
     live: null, // { lineId, at, trains, error }
   };
 
@@ -70,6 +73,7 @@
     state.city = line.city;
     state.live = null;
     state.ttDir = null;
+    closeTrain(true);
     renderCities();
     renderLineChips();
     renderDiagram();
@@ -105,12 +109,15 @@
   }
 
   $('diagram').addEventListener('click', (e) => {
+    const tr = e.target.closest('.train');
+    if (tr) return selectTrain(tr.dataset.key);
     const r = e.target.closest('.st-row');
     if (r) selectStation(r.dataset.st);
   });
 
   /* ---------- 열차 위치 ---------- */
   const trainEls = new Map();
+  const lastTrains = new Map(); // key → 열차 (가장 최근 그린 목록)
 
   function currentTrains() {
     const line = lineById[state.lineId];
@@ -137,18 +144,21 @@
     $('trainCount').textContent = `운행 중 ${trains.length}대`;
 
     const seen = new Set();
+    lastTrains.clear();
     trains.forEach((t, k) => {
       const wrap = $('diagram').querySelector(`.track-wrap[data-seg="${t.seg}"]`);
       if (!wrap) return;
       const key = `${t.seg}:${t.trainNo || k}:${t.dir}`;
       seen.add(key);
+      lastTrains.set(key, t);
       let el = trainEls.get(key);
       if (!el || el.parentNode !== wrap) {
         el = document.createElement('div');
         wrap.appendChild(el);
         trainEls.set(key, el);
       }
-      el.className = `train ${t.dir > 0 ? 'dn' : 'up'} ${t.express ? 'express' : ''} ${t.status === 'arrive' ? 'arrive' : ''}`;
+      el.className = `train ${t.dir > 0 ? 'dn' : 'up'} ${t.express ? 'express' : ''} ${t.status === 'arrive' ? 'arrive' : ''} ${key === state.trainKey ? 'sel' : ''}`;
+      el.dataset.key = key;
       el.style.top = `${t.pos * ROW + ROW / 2}px`;
       const label = t.dest.length > 5 ? t.dest.slice(0, 5) + '…' : t.dest;
       el.textContent = (t.express ? '급 ' : '') + label;
@@ -161,6 +171,7 @@
         trainEls.delete(key);
       }
     }
+    if (state.trainKey) renderTrainPanel();
   }
 
   /** 서울 API 실시간 위치 → 노선도 좌표 */
@@ -232,9 +243,10 @@
   /* ---------- 역 상세 패널 ---------- */
   function selectStation(name) {
     state.station = name;
+    if (name) closeTrain(true);
     document.querySelectorAll('.st-row.sel').forEach((r) => r.classList.remove('sel'));
     if (!name) {
-      document.body.classList.remove('sheet-open', 'sheet-full');
+      if (!state.trainKey) document.body.classList.remove('sheet-open', 'sheet-full');
       $('panelBody').hidden = true;
       $('panelEmpty').hidden = false;
       saveHash();
@@ -442,7 +454,7 @@
             .join('')}</div>`;
       }
       const ageSec = Math.round((Date.now() - arrivalCache.at) / 1000);
-      html += `<p class="note">실시간 정보 · 서울 열린데이터광장 · ${new Date(arrivalCache.at).toLocaleTimeString('ko-KR')} 기준${ageSec >= 45 ? ` (${Math.round(ageSec / 60)}분 전 데이터 — 하루 호출 한도 절약 중)` : ''}</p>`;
+      html += `<p class="note">실시간 정보 · 서울 열린데이터광장 · ${new Date(arrivalCache.at).toLocaleTimeString('ko-KR', { timeZone: 'Asia/Seoul' })} 기준${ageSec >= 45 ? ` (${Math.round(ageSec / 60)}분 전 데이터 — 하루 호출 한도 절약 중)` : ''}</p>`;
     } else {
       if (fresh && arrivalCache.error) html += `<p class="note err">실시간 도착 정보를 불러오지 못했어요: ${esc(arrivalCache.error)}</p>`;
       let usedOfficial = false;
@@ -517,6 +529,7 @@
             renderTimetable();
             renderArrival(true);
           }
+          if (!$('route').hidden) renderRoute();
         });
     }
     return e;
@@ -692,12 +705,342 @@
     if (!e.target.closest('.search')) $('searchResults').hidden = true;
   });
 
+
+  /* ---------- 열차 선택 · 칸별 혼잡도 ---------- */
+  let congCache = new Map(); // `${line}:${trainNo}` → { at, data }
+  let lastTrainSnap = null; // 선택한 열차가 노선도에서 사라져도 마지막 정보 유지
+
+  function selectTrain(key) {
+    if (!key) return;
+    state.trainKey = key;
+    state.station = null;
+    document.querySelectorAll('.st-row.sel').forEach((r) => r.classList.remove('sel'));
+    $('panelBody').hidden = true;
+    $('panelEmpty').hidden = true;
+    $('trainBody').hidden = false;
+    document.body.classList.add('sheet-open');
+    document.querySelectorAll('.train.sel').forEach((x) => x.classList.remove('sel'));
+    const el = trainEls.get(key);
+    if (el) el.classList.add('sel');
+    lastTrainSnap = null;
+    renderTrainPanel();
+    saveHash();
+  }
+
+  function closeTrain(keepSheet) {
+    if (!state.trainKey) return;
+    state.trainKey = null;
+    lastTrainSnap = null;
+    $('trainBody').hidden = true;
+    document.querySelectorAll('.train.sel').forEach((x) => x.classList.remove('sel'));
+    if (!keepSheet) {
+      $('panelEmpty').hidden = false;
+      document.body.classList.remove('sheet-open', 'sheet-full');
+    }
+  }
+  $('trainClose').addEventListener('click', () => closeTrain(false));
+  $('trainHandle').addEventListener('click', () => document.body.classList.toggle('sheet-full'));
+
+  /** 실시간 혼잡도는 SK API 가 지원하는 서울 1~9호선 실시간 열차만 조회 */
+  function skLineNum(line) {
+    const m = /^s(\d)$/.exec(line.id);
+    return m ? m[1] : null;
+  }
+
+  async function fetchCongestion(line, t) {
+    const k = `${skLineNum(line)}:${t.trainNo}`;
+    const hit = congCache.get(k);
+    if (hit && (hit.loading || Date.now() - hit.at < 60000)) return;
+    congCache.set(k, { loading: true, at: Date.now() });
+    let data;
+    try {
+      data = await apiFetch(`/api/congestion?line=${skLineNum(line)}&train=${encodeURIComponent(t.trainNo)}`);
+    } catch (e) {
+      data = { ok: false, error: e.message };
+    }
+    congCache.set(k, { at: Date.now(), data });
+    if (state.trainKey) renderTrainPanel();
+  }
+
+  function trainLocation(line, t) {
+    const seg = line.segments[t.seg];
+    const i = Math.round(t.pos);
+    if (Math.abs(t.pos - i) < 0.05) return `${seg.stations[i]}역 ${t.status === 'arrive' ? '도착·정차 중' : '부근'}`;
+    const a = seg.stations[t.dir > 0 ? Math.floor(t.pos) : Math.ceil(t.pos)];
+    const b = seg.stations[t.dir > 0 ? Math.ceil(t.pos) : Math.floor(t.pos)];
+    return `${a} → ${b} 이동 중`;
+  }
+
+  function renderTrainPanel() {
+    const line = lineById[state.lineId];
+    let t = lastTrains.get(state.trainKey);
+    if (t) lastTrainSnap = t;
+    else t = lastTrainSnap;
+    if (!t) return;
+    const gone = !lastTrains.has(state.trainKey);
+    const dest = /순환$/.test(t.dest) ? t.dest : `${t.dest}행`;
+    $('trainTitle').innerHTML = `<span class="lchip" style="background:${line.color}">${esc(line.name)}</span> ${esc(dest)}`;
+    $('trainMeta').innerHTML = [
+      t.trainNo && t.source === 'live' ? `열차번호 <b>${esc(t.trainNo)}</b>` : '',
+      `현재 위치 <b>${esc(trainLocation(line, t))}</b>${gone ? ' (운행 종료/정보 없음)' : ''}`,
+      t.express ? '<b class="exl">급행</b>' : '',
+      t.source === 'live' ? '실시간 위치' : '예상 위치(시간표 기반)',
+    ]
+      .filter(Boolean)
+      .map((x) => `<div>${x}</div>`)
+      .join('');
+
+    // 혼잡도: 실시간(SK) → 없으면 추정
+    const { min, dayType } = SD.nowKST();
+    let cars = null;
+    let source = '';
+    let note = '';
+    const canLive = state.congestionAvailable && t.source === 'live' && skLineNum(line) && t.trainNo;
+    if (canLive) {
+      const hit = congCache.get(`${skLineNum(line)}:${t.trainNo}`);
+      if (!hit || (!hit.loading && Date.now() - hit.at >= 60000)) fetchCongestion(line, t);
+      if (hit && hit.data && hit.data.ok && hit.data.cars.length) {
+        cars = hit.data.cars;
+        source = 'live';
+        note = `SK Open API 실시간 칸 혼잡도 · ${new Date(hit.data.at || hit.at).toLocaleTimeString('ko-KR', { timeZone: 'Asia/Seoul' })} 기준`;
+      } else if (hit && hit.loading) {
+        $('trainCong').innerHTML = '<p class="note">실시간 혼잡도를 불러오는 중…</p>';
+        return;
+      } else if (hit && hit.data) {
+        note = `실시간 혼잡도를 받지 못했어요${hit.data.error ? ` (${esc(hit.data.error)})` : ''}${hit.data.train ? ` · 열차 전체 혼잡도 ${hit.data.train}%` : ''}. `;
+      }
+    } else if (t.source !== 'live') {
+      note = '실시간 열차 위치가 아니어서 ';
+    } else if (!skLineNum(line)) {
+      note = '이 노선은 실시간 칸 혼잡도 제공 대상(서울 1~9호선)이 아니어서 ';
+    } else if (!state.congestionAvailable) {
+      note = 'SK 혼잡도 API 키가 설정되지 않아 ';
+    }
+    if (!cars) {
+      cars = Congestion.estimate(line, t, min, dayType);
+      source = 'est';
+      note += '시간대·노선별 일반적인 패턴으로 계산한 <b>추정치</b>입니다. 실제와 다를 수 있어요.';
+    }
+    renderCars(cars, source, note);
+  }
+
+  function renderCars(cars, source, note) {
+    const min = Math.min(...cars);
+    const best = cars.map((v, i) => (v === min ? i + 1 : null)).filter(Boolean);
+    const blocks = cars
+      .map((v, i) => {
+        const lv = Congestion.level(v);
+        const h = Math.max(8, Math.min(100, (v / 180) * 100));
+        return `<div class="car" title="${i + 1}번 칸 ${v}% (${lv.label})">
+          <div class="car-box"><div class="car-fill" style="height:${h}%;background:${lv.color}"></div><span>${v}%</span></div>
+          <div class="car-no">${i + 1}</div><div class="car-lv" style="color:${lv.color}">${lv.label}</div></div>`;
+      })
+      .join('');
+    const avg = Math.round(cars.reduce((a, b) => a + b, 0) / cars.length);
+    const lvAvg = Congestion.level(avg);
+    $('trainCong').innerHTML = `
+      <div class="cong-sum"><span class="src ${source === 'live' ? 'official' : ''}">${source === 'live' ? '실시간' : '추정'}</span>
+        열차 평균 <b style="color:${lvAvg.color}">${avg}% ${lvAvg.label}</b> · 가장 여유로운 칸 <b>${best.join(', ')}번</b></div>
+      <div class="cars">${blocks}</div>
+      <div class="cong-legend">${Congestion.LEVELS.map((l, i) => `<span><i style="background:${l.color}"></i>${l.label} ${i === 0 ? '~80%' : i === 3 ? '150%~' : `~${l.max}%`}</span>`).join('')}</div>
+      <p class="note">${note}</p>
+      <p class="note">혼잡도 % = 정원 대비 탑승 인원 (100% ≈ 좌석이 다 차고 손잡이를 잡고 서 있는 정도). 칸 번호 순서는 제공 데이터 기준입니다.</p>`;
+  }
+
+  /* ---------- 길찾기 ---------- */
+  function routeOpen(open) {
+    $('route').hidden = !open;
+    if (open) {
+      $('route').scrollIntoView({ block: 'start', behavior: 'smooth' });
+      if (!state.route.from) $('routeFrom').focus();
+    }
+  }
+  $('routeBtn').addEventListener('click', () => routeOpen($('route').hidden));
+  $('routeClose').addEventListener('click', () => routeOpen(false));
+
+  function routeSuggest(which) {
+    const input = $(which === 'from' ? 'routeFrom' : 'routeTo');
+    const ul = $(which === 'from' ? 'routeFromList' : 'routeToList');
+    const q = norm(input.value);
+    if (!q) {
+      ul.hidden = true;
+      return;
+    }
+    const other = state.route[which === 'from' ? 'to' : 'from'];
+    const res = index
+      .filter((x) => norm(x.name).includes(q) && (!other || x.city.id === other.city.id))
+      .sort((a, b) => (a.city.id === state.city ? 0 : 1) - (b.city.id === state.city ? 0 : 1) || (norm(a.name).startsWith(q) ? 0 : 1) - (norm(b.name).startsWith(q) ? 0 : 1))
+      .slice(0, 12);
+    ul.innerHTML = res.length
+      ? res
+          .map(
+            (x) => `<li data-i="${index.indexOf(x)}"><b>${esc(x.name)}</b><span class="xf">${x.lines.map(lineBadge).join('')}</span>
+              <small style="color:var(--muted);margin-left:auto">${esc(x.city.name)}</small></li>`
+          )
+          .join('')
+      : '<li style="cursor:default;color:var(--muted)">검색 결과가 없습니다</li>';
+    ul.hidden = false;
+  }
+  function setRouteStation(which, entry) {
+    state.route[which] = entry;
+    $(which === 'from' ? 'routeFrom' : 'routeTo').value = entry ? entry.name : '';
+    $(which === 'from' ? 'routeFromList' : 'routeToList').hidden = true;
+    if (which === 'from' && entry && !state.route.to) $('routeTo').focus();
+    renderRoute();
+  }
+  for (const which of ['from', 'to']) {
+    const input = $(which === 'from' ? 'routeFrom' : 'routeTo');
+    const ul = $(which === 'from' ? 'routeFromList' : 'routeToList');
+    input.addEventListener('input', () => {
+      state.route[which] = null;
+      routeSuggest(which);
+      renderRoute();
+    });
+    input.addEventListener('focus', () => input.value && !state.route[which] && routeSuggest(which));
+    ul.addEventListener('click', (e) => {
+      const li = e.target.closest('[data-i]');
+      if (li) setRouteStation(which, index[Number(li.dataset.i)]);
+    });
+  }
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('.route-field')) {
+      $('routeFromList').hidden = true;
+      $('routeToList').hidden = true;
+    }
+  });
+  $('routeSwap').addEventListener('click', () => {
+    const { from, to } = state.route;
+    state.route.from = to;
+    state.route.to = from;
+    $('routeFrom').value = to ? to.name : '';
+    $('routeTo').value = from ? from.name : '';
+    renderRoute();
+  });
+  $('routeMode').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-mode]');
+    if (!b) return;
+    state.route.mode = b.dataset.mode;
+    $('routeMode').querySelectorAll('button').forEach((x) => x.classList.toggle('active', x === b));
+    renderRoute();
+  });
+  $('routeWhen').addEventListener('change', () => {
+    const at = $('routeWhen').value === 'at';
+    $('routeTime').hidden = !at;
+    $('routeDay').hidden = !at;
+    if (at && !$('routeTime').value) {
+      $('routeTime').value = SD.fmt(SD.nowKST().min);
+      $('routeDay').value = SD.nowKST().dayType;
+    }
+    renderRoute();
+  });
+  $('routeTime').addEventListener('change', renderRoute);
+  $('routeDay').addEventListener('change', renderRoute);
+
+  // 역 패널에서 출발/도착 지정
+  const entryFor = (name) => index.find((x) => x.name === name && x.city.id === state.city);
+  $('setFrom').addEventListener('click', () => {
+    routeOpen(true);
+    setRouteStation('from', entryFor(state.station));
+  });
+  $('setTo').addEventListener('click', () => {
+    routeOpen(true);
+    setRouteStation('to', entryFor(state.station));
+  });
+
+  const fmtDur = (m) => {
+    const v = Math.round(m);
+    return v >= 60 ? `${Math.floor(v / 60)}시간 ${v % 60}분` : `${v}분`;
+  };
+
+  /**
+   * 길찾기용: 이 역·방향의 공식 시간표(분 목록). 아직 없으면 받아 오도록 요청하고 null.
+   * 공식 데이터의 방향(상행/하행 태그)은 행선지가 노선도에서 어느 쪽에 있는지로 판단한다.
+   */
+  function officialTimesFor(line, seg, idx, dir, day) {
+    const name = seg.stations[idx];
+    const off = getOfficial(line, name, day);
+    if (!off || off.status !== 'ok') return null;
+    let pick = null;
+    if (seg.loop) {
+      pick = off.data.dirs.find((d) => d.tag === (dir > 0 ? '2' : '1')); // 외선=2, 내선=1
+    } else {
+      let best = 0;
+      for (const d of off.data.dirs) {
+        let score = 0;
+        for (const tr of d.trains) {
+          const di = seg.stations.indexOf(tr.dest);
+          if (di >= 0 && di !== idx) score += Math.sign(di - idx) === dir ? 1 : -1;
+        }
+        if (score > best) {
+          best = score;
+          pick = d;
+        }
+      }
+    }
+    return pick ? pick.trains.map((x) => SD.parseHM(x.t)) : null;
+  }
+
+  function renderRoute() {
+    const box = $('routeResult');
+    const { from, to, mode } = state.route;
+    if (!from || !to) {
+      box.innerHTML = '<p class="note">출발역과 도착역을 고르면 소요 시간과 경로를 알려드려요. 역 패널의 「출발역으로/도착역으로」 버튼도 쓸 수 있어요.</p>';
+      return;
+    }
+    if (from.city.id !== to.city.id) {
+      box.innerHTML = '<p class="note err">출발역과 도착역은 같은 지역(도시)이어야 합니다.</p>';
+      return;
+    }
+    let t, dayType;
+    if ($('routeWhen').value === 'at' && $('routeTime').value) {
+      t = SD.parseHM($('routeTime').value);
+      dayType = $('routeDay').value;
+    } else {
+      ({ min: t, dayType } = SD.nowKST());
+    }
+    const p = Route.plan(from.city, from.name, to.name, { mode, dayType, t, timesFor: officialTimesFor });
+    if (p.error) {
+      box.innerHTML = `<p class="note err">${esc(p.error)}</p>`;
+      return;
+    }
+    const steps = [];
+    p.legs.forEach((l, i) => {
+      if (l.walkBefore) steps.push(`<li class="walk">🚶 ${esc(l.from)}에서 ${esc(l.line.name)}(으)로 환승 · 도보 약 ${l.walkBefore}분${l.waitMin ? ` · 대기 ${Math.round(l.waitMin)}분` : ''}</li>`);
+      else if (i === 0 && l.waitMin >= 0.5) steps.push(`<li class="walk">⏱ 첫 열차까지 대기 ${Math.round(l.waitMin)}분</li>`);
+      const towards = /순환$/.test(l.towards) ? l.towards : `${l.towards} 방면`;
+      steps.push(`<li class="leg" style="--c:${l.line.color}" data-line="${l.line.id}" data-st="${esc(l.from)}">
+        <span class="lchip" style="background:${l.line.color}">${esc(l.line.name)}</span>
+        <div class="leg-main"><b>${esc(l.from)} → ${esc(l.to)}</b>
+          <div class="sub">${esc(towards)} · ${l.stops}개 역 · ${fmtDur(l.rideMin)}</div>
+          <div class="sub">${l.board !== null ? `${SD.fmt(l.board)} 탑승 → ${SD.fmt(l.arrive)} 도착` : '운행 종료 (막차 이후)'}</div></div></li>`);
+    });
+    box.innerHTML = `
+      <div class="route-sum">
+        <div class="big">${fmtDur(p.totalMin)}</div>
+        <div>${p.lastTrainMissed ? '<span class="err">막차가 끊긴 구간이 있어요</span>' : `<b>${SD.fmt(p.arriveAt)}</b> 도착 예정`}</div>
+        <div class="sub">탑승 ${fmtDur(p.rideMin)} · 대기 ${fmtDur(p.waitMin)} · 도보 ${p.walkMin}분 · 환승 ${p.transfers}회 · ${p.stations}개 역</div>
+      </div>
+      <ol class="route-steps">${steps.join('')}</ol>
+      <p class="note">※ 승차 시간은 평균 역간 소요시간으로 계산한 예상값이고, 열차 대기는 ${p.official ? '서울시 <b>공식 시간표</b>(가능한 구간) 또는 ' : ''}예상 시간표 기준입니다. 급행·실제 지연은 반영되지 않습니다. 구간을 누르면 노선도로 이동합니다.</p>`;
+  }
+  $('routeResult').addEventListener('click', (e) => {
+    const li = e.target.closest('.leg');
+    if (li) selectLine(li.dataset.line, li.dataset.st);
+  });
+
   /* ---------- URL 상태 ---------- */
   function saveHash() {
     const p = new URLSearchParams({ line: state.lineId });
     if (state.station) p.set('st', state.station);
     history.replaceState(null, '', '#' + p.toString());
   }
+  // 주소의 #line=..&st=.. 가 바뀌면 (뒤로가기, 링크) 따라가기
+  window.addEventListener('hashchange', () => {
+    const { lineId, station } = loadHash();
+    if (lineId === state.lineId && (station || null) === state.station) return;
+    const ok = station && lineById[lineId].segments.some((sg) => sg.stations.includes(station));
+    selectLine(lineId, ok ? station : null);
+  });
   function loadHash() {
     const p = new URLSearchParams(location.hash.slice(1));
     const l = lineById[p.get('line')];
@@ -717,6 +1060,7 @@
       const j = await apiFetch('/api/status');
       state.realtimeAvailable = Boolean(j.realtime);
       state.timetableAvailable = Boolean(j.timetable);
+      state.congestionAvailable = Boolean(j.congestion);
     } catch {
       state.realtimeAvailable = false; // 정적 파일로 열었을 때
     }
@@ -734,7 +1078,9 @@
     }, 30000);
     setInterval(() => {
       if (state.station && state.tab === 'timetable') renderTimetable();
+      if (!$('route').hidden && $('routeWhen').value === 'now') renderRoute();
     }, 60000);
+    renderRoute();
   }
 
   init();

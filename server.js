@@ -33,6 +33,8 @@ const apiReady = import('./api/core.mjs').then((core) => ({
     openApiKey: process.env.SEOUL_OPENAPI_KEY,
     openApiBase: process.env.SEOUL_OPENAPI_BASE,
     dailyLimit: process.env.SEOUL_API_DAILY_LIMIT,
+    skKey: process.env.SK_OPEN_API_KEY,
+    skBase: process.env.SK_OPEN_API_BASE,
   }),
 }));
 
@@ -97,6 +99,7 @@ if (require.main === module) {
       }
     }
     console.log(api.hasRealtime ? `실시간 API: 사용 (하루 ${api.DAILY_LIMIT}회 한도 내에서 자동 간격 조절)` : '실시간 API: 미사용 (SEOUL_API_KEY 미설정 → 예상 위치 표시)');
+    console.log(api.hasCongestion ? '칸별 혼잡도(SK) API: 사용' : '칸별 혼잡도(SK) API: 미사용 (SK_OPEN_API_KEY 미설정 → 추정 혼잡도 표시)');
     console.log(api.hasTimetable ? '공식 시간표 API: 사용' : '공식 시간표 API: 미사용 (SEOUL_OPENAPI_KEY 미설정 → 예상 시간표 표시)');
   });
 }

@@ -36,6 +36,35 @@ assert.strictEqual(SD.stationTimes(l2, seg, seg.stations.length - 1, 'weekday', 
 assert.strictEqual(SD.fmt(1470), '00:30');
 console.log(`OK — ${CITIES.length}개 지역, ${lines}개 노선 검증 완료`);
 
+// 길찾기
+const Route = require('../public/route.js');
+const cap = CITIES[0];
+const r1 = Route.plan(cap, '서울역', '강남', { dayType: 'weekday', t: 8 * 60 });
+assert(!r1.error && r1.legs.length >= 1 && r1.totalMin > 15 && r1.totalMin < 70, '서울역→강남 ' + r1.totalMin);
+assert.strictEqual(r1.legs[0].from, '서울역');
+assert.strictEqual(r1.legs[r1.legs.length - 1].to, '강남');
+const r2 = Route.plan(cap, '강남', '역삼', { dayType: 'weekday', t: 12 * 60 });
+assert(r2.transfers === 0 && r2.legs[0].stops === 1, '인접역');
+const loop = Route.plan(cap, '충정로', '을지로입구', { dayType: 'weekday', t: 12 * 60 });
+assert(loop.legs.length === 1 && loop.legs[0].stops === 2, '순환선 시청 통과');
+const few = Route.plan(cap, '노원', '잠실', { mode: 'few', dayType: 'weekday', t: 12 * 60 });
+const fast = Route.plan(cap, '노원', '잠실', { mode: 'fast', dayType: 'weekday', t: 12 * 60 });
+assert(few.transfers <= fast.transfers, '최소 환승');
+assert(Route.plan(cap, '강남', '서면').error, '다른 도시');
+assert(Route.plan(cap, '강남', '노원', { dayType: 'weekday', t: 25 * 60 }).lastTrainMissed, '막차 이후');
+console.log('OK — 길찾기');
+
+// 혼잡도 추정
+const C = require('../public/congestion.js');
+const line2 = cap.lines.find((l) => l.id === 's2');
+const peak = C.estimate(line2, { seg: 0, pos: 20, trainNo: '2201' }, 8 * 60, 'weekday');
+const night = C.estimate(line2, { seg: 0, pos: 20, trainNo: '2201' }, 23.5 * 60, 'weekday');
+assert.strictEqual(peak.length, 10);
+assert(peak.reduce((a, b) => a + b) > night.reduce((a, b) => a + b), '출근 시간이 더 혼잡');
+assert.strictEqual(C.level(60).label, '여유');
+assert.strictEqual(C.level(160).label, '혼잡');
+console.log('OK — 칸별 혼잡도 추정');
+
 // 공식 시간표 API 노선명 매핑 + 실시간 호출 한도 관리 (api/core.mjs)
 (async () => {
   const core = await import('../api/core.mjs');
@@ -64,6 +93,19 @@ console.log(`OK — ${CITIES.length}개 지역, ${lines}개 노선 검증 완료
   const r4 = await api.handle('/api/arrival', new URLSearchParams({ station: '서울' }));
   assert(!r4.body.ok && r4.body.quota && calls === 1, '한도 초과');
   console.log('OK — 실시간 호출 한도 관리');
+
+  // SK 칸 혼잡도: 열차번호 변환, 헤더, 응답 파싱
+  let seen = null;
+  const sk = core.createApi({
+    skKey: 'sk',
+    fetch: async (url, opt) => {
+      seen = { url, key: opt.headers.appKey };
+      return new Response(JSON.stringify({ success: true, data: { congestionResult: { congestionTrain: '90', congestionCar: '50|80|120|160', congestionType: 1 } } }));
+    },
+  });
+  const c = await sk.handle('/api/congestion', new URLSearchParams({ line: '2', train: '2201' }));
+  assert(c.body.ok && c.body.cars.join() === '50,80,120,160' && seen.url.endsWith('/trains/2/2201') && seen.key === 'sk', 'SK 혼잡도');
+  console.log('OK — SK 칸 혼잡도 중계');
 })().catch((e) => {
   console.error(e);
   process.exit(1);

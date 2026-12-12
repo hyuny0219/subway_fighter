@@ -5,6 +5,7 @@
  *  /api/position?line=2호선           → 실시간 열차 위치  (실시간 지하철 키)
  *  /api/arrival?station=강남          → 실시간 도착 정보  (실시간 지하철 키)
  *  /api/timetable?line=s2&station=강남&day=weekday|sat|sun → 공식 시간표 (일반 인증키)
+ *  /api/congestion?line=2&train=2201  → 실시간 칸별 혼잡도 (SK Open API appKey)
  *
  * 실시간 지하철 API 는 인증키당 하루 1,000회 제한이 있으므로, 남은 호출 수를 남은 운행 시간
  * (05:00~24:00 KST)에 고르게 나눠 쓰도록 실제 호출 간격을 조절하고 그 사이에는 마지막 데이터를 재사용한다.
@@ -72,6 +73,8 @@ export function createApi(cfg) {
   const API_BASE = cfg.apiBase || 'http://swopenapi.seoul.go.kr/api/subway';
   const OPENAPI_KEY = (cfg.openApiKey || '').trim();
   const OPENAPI_BASE = cfg.openApiBase || 'http://openapi.seoul.go.kr:8088';
+  const SK_KEY = (cfg.skKey || '').trim();
+  const SK_BASE = cfg.skBase || 'https://apis.openapi.sk.com';
   const DAILY_LIMIT = Number(cfg.dailyLimit) || 1000;
   const RESERVE = Math.min(20, Math.floor(DAILY_LIMIT * 0.02)); // 오류 재시도 등 예비분
   const MIN_FRESH_MS = 30_000; // 같은 요청은 최소 30초간 공유
@@ -91,11 +94,11 @@ export function createApi(cfg) {
     return { day: u.day, count: u.count, limit: DAILY_LIMIT, gapSec: Math.round(pacingGapMs(u) / 1000) };
   }
 
-  async function fetchJson(url, ms) {
+  async function fetchJson(url, ms, headers) {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), ms);
     try {
-      const res = await doFetch(url, { signal: ctrl.signal });
+      const res = await doFetch(url, { signal: ctrl.signal, headers: headers || {} });
       const text = await res.text();
       try {
         return { status: res.status, body: JSON.parse(text) };
@@ -227,11 +230,50 @@ export function createApi(cfg) {
     return data;
   }
 
+  /* ---------- 실시간 칸별 혼잡도 (SK Open API) ---------- */
+  async function congestion(lineNum, trainNo) {
+    const line = String(lineNum || '').replace(/[^0-9]/g, '');
+    const digits = String(trainNo || '').replace(/[^0-9]/g, '');
+    if (!line || !digits) return { ok: false, error: 'line, train 파라미터가 필요합니다.' };
+    // SK 열차번호 형식: 노선번호 + 열차번호 끝 3자리 (예: 2호선 2201 → 2201)
+    const trainY = line + String(Number(digits) % 1000).padStart(3, '0');
+    const key = `cg:${line}:${trainY}`;
+    const hit = await store.get(key);
+    if (hit) return hit;
+    const { status, body } = await fetchJson(
+      `${SK_BASE}/puzzle/subway/congestion/rltm/trains/${line}/${trainY}`,
+      8000,
+      { appKey: SK_KEY, Accept: 'application/json' }
+    );
+    const r = body && body.data && body.data.congestionResult;
+    let data;
+    if (body && body.success !== false && r) {
+      const cars = String(r.congestionCar || '')
+        .split('|')
+        .map((x) => x.trim())
+        .filter((x) => x !== '')
+        .map(Number);
+      data = { ok: true, trainY, cars: cars.every((x) => Number.isFinite(x)) ? cars : [], train: Number(r.congestionTrain) || null, type: r.congestionType ?? null, at: Date.now() };
+    } else {
+      data = { ok: false, trainY, error: (body && (body.msg || body.message || body.error)) || `HTTP ${status}`, code: body && body.code };
+    }
+    await store.put(key, data, data.ok ? 60 : 120); // 같은 열차는 1분간 공유
+    return data;
+  }
+
   /** 경로 + 쿼리 → { status, body } */
   async function handle(pathname, params) {
     const fail = (e, what) => ({ status: 502, body: { ok: false, error: `${what} 호출 실패: ` + (e.name === 'AbortError' ? '시간 초과' : e.message) } });
     if (pathname === '/api/status') {
-      return { status: 200, body: { realtime: Boolean(API_KEY), timetable: Boolean(OPENAPI_KEY), usage: API_KEY ? await usageInfo() : null } };
+      return { status: 200, body: { realtime: Boolean(API_KEY), timetable: Boolean(OPENAPI_KEY), congestion: Boolean(SK_KEY), usage: API_KEY ? await usageInfo() : null } };
+    }
+    if (pathname === '/api/congestion') {
+      if (!SK_KEY) return { status: 503, body: { ok: false, error: 'SK_OPEN_API_KEY 가 설정되지 않았습니다.' } };
+      try {
+        return { status: 200, body: await congestion(params.get('line'), params.get('train')) };
+      } catch (e) {
+        return fail(e, 'SK 혼잡도 API');
+      }
     }
     if (pathname === '/api/timetable') {
       if (!OPENAPI_KEY) return { status: 503, body: { ok: false, error: 'SEOUL_OPENAPI_KEY 가 설정되지 않았습니다.' } };
@@ -255,5 +297,5 @@ export function createApi(cfg) {
     return { status: 404, body: { ok: false, error: 'not found' } };
   }
 
-  return { handle, usageInfo, realtime, officialTimetable, store, DAILY_LIMIT, hasRealtime: Boolean(API_KEY), hasTimetable: Boolean(OPENAPI_KEY) };
+  return { handle, usageInfo, realtime, officialTimetable, congestion, store, DAILY_LIMIT, hasRealtime: Boolean(API_KEY), hasTimetable: Boolean(OPENAPI_KEY), hasCongestion: Boolean(SK_KEY) };
 }
