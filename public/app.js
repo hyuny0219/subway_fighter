@@ -807,7 +807,11 @@
         $('trainCong').innerHTML = '<p class="note">실시간 혼잡도를 불러오는 중…</p>';
         return;
       } else if (hit && hit.data) {
-        note = `실시간 혼잡도를 받지 못했어요${hit.data.error ? ` (${esc(hit.data.error)})` : ''}${hit.data.train ? ` · 열차 전체 혼잡도 ${hit.data.train}%` : ''}. `;
+        const d = hit.data;
+        const why = String(d.code) === '-101' || /invalid train/i.test(d.error || '')
+          ? 'SK에 이 열차의 실시간 칸 혼잡도가 없어요 (SK 실시간 칸 혼잡도는 일부 노선·열차만 제공)'
+          : `실시간 혼잡도를 받지 못했어요${d.error ? ` (${esc(d.error)})` : ''}`;
+        note = `${why}${d.train ? ` · 열차 전체 혼잡도 ${d.train}%` : ''}. `;
       }
     } else if (t.source !== 'live') {
       note = '실시간 열차 위치가 아니어서 ';

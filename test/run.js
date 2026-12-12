@@ -105,6 +105,19 @@ console.log('OK — 칸별 혼잡도 추정');
   });
   const c = await sk.handle('/api/congestion', new URLSearchParams({ line: '2', train: '2201' }));
   assert(c.body.ok && c.body.cars.join() === '50,80,120,160' && seen.url.endsWith('/trains/2/2201') && seen.key === 'sk', 'SK 혼잡도');
+  // 열차번호를 그대로 먼저, 실패(-101)하면 "노선+끝3자리" 로 재시도
+  const tried = [];
+  const sk2 = core.createApi({
+    skKey: 'sk',
+    fetch: async (url) => {
+      const tr = url.split('/').pop();
+      tried.push(tr);
+      if (tr === '2215') return new Response(JSON.stringify({ success: true, data: { congestionResult: { congestionCar: '10|20', congestionTrain: '15' } } }));
+      return new Response(JSON.stringify({ success: false, code: -101, msg: `Invalid train request line:2 trainY:${tr}.` }), { status: 400 });
+    },
+  });
+  const c2 = await sk2.handle('/api/congestion', new URLSearchParams({ line: '2', train: '3215' }));
+  assert(c2.body.ok && tried.join() === '3215,2215' && c2.body.trainY === '2215', 'SK 열차번호 재시도 ' + tried);
   console.log('OK — SK 칸 혼잡도 중계');
 })().catch((e) => {
   console.error(e);

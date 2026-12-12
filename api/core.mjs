@@ -235,27 +235,32 @@ export function createApi(cfg) {
     const line = String(lineNum || '').replace(/[^0-9]/g, '');
     const digits = String(trainNo || '').replace(/[^0-9]/g, '');
     if (!line || !digits) return { ok: false, error: 'line, train 파라미터가 필요합니다.' };
-    // SK 열차번호 형식: 노선번호 + 열차번호 끝 3자리 (예: 2호선 2201 → 2201)
-    const trainY = line + String(Number(digits) % 1000).padStart(3, '0');
-    const key = `cg:${line}:${trainY}`;
+    // SK 열차번호(trainY): 서울시 실시간 API 의 열차번호를 그대로 쓰는 것이 기본.
+    // 안 맞으면 "노선번호 + 끝 3자리" 형식으로 한 번 더 시도한다.
+    const candidates = [...new Set([digits, line + String(Number(digits) % 1000).padStart(3, '0')])];
+    const key = `cg:${line}:${digits}`;
     const hit = await store.get(key);
     if (hit) return hit;
-    const { status, body } = await fetchJson(
-      `${SK_BASE}/puzzle/subway/congestion/rltm/trains/${line}/${trainY}`,
-      8000,
-      { appKey: SK_KEY, Accept: 'application/json' }
-    );
-    const r = body && body.data && body.data.congestionResult;
     let data;
-    if (body && body.success !== false && r) {
-      const cars = String(r.congestionCar || '')
-        .split('|')
-        .map((x) => x.trim())
-        .filter((x) => x !== '')
-        .map(Number);
-      data = { ok: true, trainY, cars: cars.every((x) => Number.isFinite(x)) ? cars : [], train: Number(r.congestionTrain) || null, type: r.congestionType ?? null, at: Date.now() };
-    } else {
-      data = { ok: false, trainY, error: (body && (body.msg || body.message || body.error)) || `HTTP ${status}`, code: body && body.code };
+    for (const trainY of candidates) {
+      const { status, body } = await fetchJson(
+        `${SK_BASE}/puzzle/subway/congestion/rltm/trains/${line}/${trainY}`,
+        8000,
+        { appKey: SK_KEY, Accept: 'application/json' }
+      );
+      const r = body && body.data && body.data.congestionResult;
+      if (body && body.success !== false && r) {
+        const cars = String(r.congestionCar || '')
+          .split('|')
+          .map((x) => x.trim())
+          .filter((x) => x !== '')
+          .map(Number);
+        data = { ok: true, trainY, cars: cars.every((x) => Number.isFinite(x)) ? cars : [], train: Number(r.congestionTrain) || null, type: r.congestionType ?? null, at: Date.now() };
+        break;
+      }
+      data = { ok: false, trainY, tried: candidates, error: (body && (body.msg || body.message || body.error)) || `HTTP ${status}`, code: body && body.code };
+      // 열차를 못 찾은 경우(-101 등)만 다음 형식으로 재시도. 인증·한도 오류는 바로 중단
+      if (status === 401 || status === 403 || status === 429) break;
     }
     await store.put(key, data, data.ok ? 60 : 120); // 같은 열차는 1분간 공유
     return data;
