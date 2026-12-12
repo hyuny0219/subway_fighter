@@ -785,6 +785,7 @@
       station: seg.stations[i],
       prev: seg.stations[p],
       express: Boolean(t.express),
+      dest: t.dest,
       dow: ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'][d.getUTCDay()],
       hh: String(hh).padStart(2, '0'),
       mm: String(Math.floor(d.getUTCMinutes() / 10) * 10).padStart(2, '0'),
@@ -809,19 +810,32 @@
     }
     return e;
   }
-  /** 직전 역(진입 방향)과 급행 여부가 맞는 통계, 그 안에서 지금 10분대 */
+  /**
+   * 직전 역(진입 방향)·급행 여부가 맞는 통계 중, 열차 행선지가 같은 것을 우선하고
+   * 여러 개면 지금 10분대의 칸별 값을 평균한다.
+   */
   function pickStat(data, q) {
-    const list = data.stat || [];
+    const list = (data.stat || []).filter((x) => x.data && x.data.length);
     const prev = norm(q.prev);
     let cand = list.filter((x) => x.prev === prev && x.express === q.express);
     if (!cand.length) cand = list.filter((x) => x.prev === prev);
     const guess = !cand.length;
     if (guess) cand = list.filter((x) => x.express === q.express);
     if (!cand.length) cand = list;
-    const rows = cand.find((x) => x.data && x.data.length);
-    if (!rows) return null;
-    const row = rows.data.find((d) => d.mm === q.mm) || rows.data.reduce((a, b) => (Math.abs(+b.mm - +q.mm) < Math.abs(+a.mm - +q.mm) ? b : a));
-    return row && row.cars.length ? { cars: row.cars, mm: row.mm, guess } : null;
+    const dest = norm(q.dest);
+    const same = cand.filter((x) => x.end === dest);
+    if (same.length) cand = same;
+
+    const rows = cand
+      .map((x) => x.data.find((d) => d.mm === q.mm) || x.data.reduce((a, b) => (Math.abs(+b.mm - +q.mm) < Math.abs(+a.mm - +q.mm) ? b : a)))
+      .filter((r) => r && r.cars.length);
+    if (!rows.length) return null;
+    const n = Math.max(...rows.map((r) => r.cars.length));
+    const cars = Array.from({ length: n }, (_, i) => {
+      const vals = rows.map((r) => r.cars[i]).filter((v) => Number.isFinite(v));
+      return Math.round(vals.reduce((a, b) => a + b, 0) / vals.length);
+    });
+    return { cars, mm: rows[0].mm, guess, samples: rows.length };
   }
 
   function trainLocation(line, t) {
@@ -893,7 +907,7 @@
             source = 'stat';
             note = `${liveNote ? liveNote + ' ' : ''}<b>SK 통계 칸 혼잡도</b>를 보여줍니다: ${esc(q.station)}역에 ${esc(q.prev)} 방향에서 들어오는 열차의 ${
               { MON: '월', TUE: '화', WED: '수', THU: '목', FRI: '금', SAT: '토', SUN: '일' }[q.dow]
-            }요일 ${q.hh}:${pick.mm} 평균${pick.guess ? ' (방향 추정)' : ''}${e.data.period ? ` · 집계 ${e.data.period.replace(/(\d{4})(\d{2})(\d{2})/g, '$1.$2.$3')}` : ''}.`;
+            }요일 ${q.hh}:${pick.mm} 평균${pick.samples > 1 ? `(운행 계통 ${pick.samples}개 평균)` : ''}${pick.guess ? ' (방향 추정)' : ''}${e.data.period ? ` · 집계 ${e.data.period.replace(/(\d{4})(\d{2})(\d{2})/g, '$1.$2.$3')}` : ''}.`;
           }
         } else if (e.status === 'error') {
           liveNote = `${liveNote ? liveNote + ', ' : ''}SK 통계 혼잡도도 받지 못해 (${esc(e.error)})`;
@@ -919,7 +933,7 @@
     const blocks = cars
       .map((v, i) => {
         const lv = Congestion.level(v);
-        const h = Math.max(6, Math.min(100, (v / 120) * 100));
+        const h = Math.max(6, Math.min(100, (v / 180) * 100));
         return `<div class="car" title="${i + 1}번 칸 ${v}% (${lv.label})">
           <div class="car-box"><div class="car-fill" style="height:${h}%;background:${lv.color}"></div><span>${v}%</span></div>
           <div class="car-no">${i + 1}</div><div class="car-lv" style="color:${lv.color}">${lv.label}</div></div>`;
@@ -933,7 +947,7 @@
       <div class="cars">${blocks}</div>
       <div class="cong-legend">${Congestion.LEVELS.map((l, i) => `<span><i style="background:${l.color}"></i>${l.label} ${i === 3 ? `${Congestion.LEVELS[2].max + 1}%~` : `~${l.max}%`}</span>`).join('')}</div>
       <p class="note">${note}</p>
-      <p class="note">혼잡도 %는 SK 혼잡도 지표 기준(높을수록 붐빔)이며, 칸 번호 순서는 제공 데이터 기준입니다.</p>`;
+      <p class="note">혼잡도 % = 정원 대비 탑승률(100% ≈ 정원만큼 탑승, 출근 시간엔 150%를 넘기도 함). 칸 번호 순서는 제공 데이터 기준입니다.</p>`;
   }
 
   /* ---------- 길찾기 ---------- */
