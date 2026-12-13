@@ -3,7 +3,7 @@
   const { CITIES } = window.SUBWAY_DATA;
   const SD = window.Schedule;
   const $ = (id) => document.getElementById(id);
-  const ROW = 46; // CSS --row 와 동일
+  const ROW = 60; // CSS --row 와 동일
   const API = String(window.SUBWAY_API_BASE || '').replace(/\/$/, ''); // config.js
   const apiFetch = (path) => fetch(API + path).then((r) => r.json());
 
@@ -22,6 +22,7 @@
     timetableAvailable: false,
     congestionAvailable: false,
     trainKey: null, // 선택한 열차
+    viewDir: 1, // 노선도에 보여줄 운행 방향 (1: 하행·외선, -1: 상행·내선)
     route: { from: null, to: null, mode: 'fast' },
     live: null, // { lineId, at, trains, error }
   };
@@ -83,24 +84,67 @@
   }
 
   /* ---------- 노선도 ---------- */
+  /** 방향 탭 이름: 「신사 방면」, 순환선은 「외선순환」 */
+  function dirLabel(line, dir) {
+    const d = SD.destName(line.segments[0], dir);
+    return /순환$/.test(d) ? d : `${d} 방면`;
+  }
+  function renderDirTabs() {
+    const line = lineById[state.lineId];
+    $('dirTabs').innerHTML = [1, -1]
+      .map((d) => `<button role="tab" aria-selected="${d === state.viewDir}" class="${d === state.viewDir ? 'active' : ''}" data-dir="${d}">${esc(dirLabel(line, d))}</button>`)
+      .join('');
+  }
+  $('dirTabs').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-dir]');
+    if (!b || Number(b.dataset.dir) === state.viewDir) return;
+    state.viewDir = Number(b.dataset.dir);
+    renderDiagram();
+    if (state.station) {
+      document.querySelectorAll(`.st-row[data-st="${CSS.escape(state.station)}"]`).forEach((r, i) => {
+        r.classList.add('sel');
+        if (i === 0) scrollToRow(r);
+      });
+      renderEta();
+    }
+  });
+
+  /** 환승 표시: 숫자 노선은 동그라미, 그 외는 짧은 이름 (수인분당, 경의중앙 …) */
+  function xferPill(l) {
+    const numbered = /^\d+$/.test(l.short);
+    const label = numbered ? l.short : l.name.replace(/\s/g, '').replace(/[·]/g, '').replace(/선$/, '');
+    return `<i class="${numbered ? 'num' : 'pill'}" style="background:${l.color}" title="${esc(l.name)}">${esc(label)}</i>`;
+  }
+
+  /** 운행 방향 순서로 표시할 때의 위치 (위 → 아래로 열차가 진행) */
+  const shown = (seg, idx, dir) => (dir > 0 ? idx : seg.stations.length - 1 - idx);
+
   function renderDiagram() {
     const line = lineById[state.lineId];
+    const dir = state.viewDir;
     $('lineTitle').innerHTML = `<span style="color:${line.color}">●</span> ${esc(line.name)}`;
+    renderDirTabs();
     const others = cityOf(line).lines;
     $('diagram').innerHTML = line.segments
       .map((seg) => {
-        const rows = seg.stations
-          .map((name, i) => {
+        const n = seg.stations.length;
+        const order = seg.stations.map((name, i) => ({ name, i }));
+        if (dir < 0) order.reverse();
+        const rows = order
+          .map(({ name, i }) => {
             const xf = others.filter((l) => l.id !== line.id && l.segments.some((s) => s.stations.includes(name)));
-            const loopEnd = seg.loop && i === seg.stations.length - 1;
+            const loopEnd = seg.loop && i === n - 1;
+            const loopStart = seg.loop && i === 0;
+            const note = (dir > 0 && loopEnd) || (dir < 0 && loopStart) ? ' <small>(한 바퀴)</small>' : '';
             return `<div class="st-row ${xf.length ? 'xfer' : ''}" data-st="${esc(name)}" data-seg="${seg.index}" data-idx="${i}">
-              <span class="node"></span><span class="name">${esc(name)}${loopEnd ? ' <small>(순환)</small>' : ''}</span>
-              <span class="xf">${xf.map(lineBadge).join('')}</span></div>`;
+              <span class="node"></span>
+              <div class="st-main"><div class="st-title"><span class="name">${esc(name)}${note}</span><span class="xf">${xf.map(xferPill).join('')}</span></div>
+              <div class="eta"></div></div></div>`;
           })
           .join('');
-        const h = (seg.stations.length - 1) * ROW;
-        return `<div class="segment" style="--line:${line.color}">
-          <h3>${esc(seg.name)} · ${seg.stations.length - (seg.loop ? 1 : 0)}개 역</h3>
+        const h = (n - 1) * ROW;
+        const title = line.segments.length > 1 ? `<h3>${esc(seg.name)}</h3>` : '';
+        return `<div class="segment" style="--line:${line.color}">${title}
           <div class="track-wrap" data-seg="${seg.index}"><div class="track" style="height:${h}px"></div>${rows}</div></div>`;
       })
       .join('');
@@ -141,29 +185,38 @@
       badge.textContent = error ? '예상 위치 (실시간 연결 실패)' : '예상 위치';
       badge.title = error || '평균 배차 간격 기반 시뮬레이션입니다. 실제 열차 위치와 다를 수 있습니다.';
     }
-    $('trainCount').textContent = `운행 중 ${trains.length}대`;
+    const dir = state.viewDir;
+    const visible = trains.filter((t) => t.dir === dir);
+    $('trainCount').textContent = `${dirLabel(line, dir)} 운행 중 ${visible.length}대 · 전체 ${trains.length}대`;
 
     const seen = new Set();
     lastTrains.clear();
     trains.forEach((t, k) => {
+      const key = `${t.seg}:${t.trainNo || k}:${t.dir}`;
+      lastTrains.set(key, t);
+      if (t.dir !== dir) return; // 다른 방향 열차는 그 방향 탭에서
       const wrap = $('diagram').querySelector(`.track-wrap[data-seg="${t.seg}"]`);
       if (!wrap) return;
-      const key = `${t.seg}:${t.trainNo || k}:${t.dir}`;
       seen.add(key);
-      lastTrains.set(key, t);
       let el = trainEls.get(key);
       if (!el || el.parentNode !== wrap) {
         el = document.createElement('div');
         wrap.appendChild(el);
         trainEls.set(key, el);
       }
-      el.className = `train ${t.dir > 0 ? 'dn' : 'up'} ${t.express ? 'express' : ''} ${t.status === 'arrive' ? 'arrive' : ''} ${key === state.trainKey ? 'sel' : ''}`;
+      el.className = `train ${t.express ? 'express' : ''} ${t.status === 'arrive' ? 'arrive' : ''} ${t.source === 'sim' ? 'sim' : ''} ${key === state.trainKey ? 'sel' : ''}`;
       el.dataset.key = key;
-      el.style.top = `${t.pos * ROW + ROW / 2}px`;
-      const label = t.dest.length > 5 ? t.dest.slice(0, 5) + '…' : t.dest;
-      el.textContent = (t.express ? '급 ' : '') + label;
-      const stName = line.segments[t.seg].stations[Math.round(t.pos)];
-      el.title = `${t.trainNo ? t.trainNo + '열차 · ' : ''}${t.dest}행 · ${stName} 부근${t.source === 'sim' ? ' (예상)' : ''}`;
+      const seg = line.segments[t.seg];
+      el.style.top = `${shown(seg, t.pos, dir) * ROW + ROW / 2}px`;
+      const dest = t.dest.replace(/순환$/, '');
+      const sub = t.source === 'live' && t.trainNo ? t.trainNo : '예상';
+      const html = `<span class="tlabel"><b>${esc(t.express ? '급 ' + dest : dest)}</b><small>${esc(sub)}</small></span><span class="ticon">${TRAIN_SVG}</span>`;
+      if (el.dataset.html !== html) {
+        el.innerHTML = html;
+        el.dataset.html = html;
+      }
+      const stName = seg.stations[Math.round(t.pos)];
+      el.title = `${t.trainNo && t.source === 'live' ? t.trainNo + '열차 · ' : ''}${t.dest}${/순환$/.test(t.dest) ? '' : '행'} · ${stName} 부근${t.source === 'sim' ? ' (예상)' : ''}`;
     });
     for (const [key, el] of trainEls) {
       if (!seen.has(key)) {
@@ -171,8 +224,39 @@
         trainEls.delete(key);
       }
     }
+    renderEta();
     if (state.trainKey) renderTrainPanel();
   }
+
+  /** 선택한 역에 이 방향으로 다음에 도착할 열차: 「6분 광교 > 신사」 */
+  function renderEta() {
+    document.querySelectorAll('.st-row .eta').forEach((e) => (e.innerHTML = ''));
+    if (!state.station) return;
+    const line = lineById[state.lineId];
+    const dir = state.viewDir;
+    document.querySelectorAll(`.st-row.sel[data-st="${CSS.escape(state.station)}"]`).forEach((row) => {
+      const seg = line.segments[Number(row.dataset.seg)];
+      const at = shown(seg, Number(row.dataset.idx), dir);
+      let best = null;
+      for (const t of lastTrains.values()) {
+        if (t.seg !== seg.index || t.dir !== dir) continue;
+        const p = shown(seg, t.pos, dir);
+        if (p <= at + 0.01 && (!best || p > best.p)) best = { t, p };
+      }
+      const box = row.querySelector('.eta');
+      const from = seg.stations[dir > 0 ? 0 : seg.stations.length - 1];
+      if (!best) {
+        box.innerHTML = '<span class="muted">접근 중인 열차 없음</span>';
+        return;
+      }
+      const m = (at - best.p) * seg.op.perStation;
+      const when = m < 0.5 ? '곧 도착' : `${Math.round(m)}분`;
+      const dest = best.t.dest.replace(/순환$/, '순환');
+      box.innerHTML = `<span class="min">${when}</span> ${esc(from)} &gt; ${esc(dest)}${best.t.source === 'sim' ? ' <span class="muted">(예상)</span>' : ''}`;
+    });
+  }
+
+  const TRAIN_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="14" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5 10h14" stroke="currentColor" stroke-width="2"/><circle cx="9" cy="13.5" r="1.2" fill="currentColor"/><circle cx="15" cy="13.5" r="1.2" fill="currentColor"/><path d="M8 17l-2 4M16 17l2 4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
 
   /** 서울 API 실시간 위치 → 노선도 좌표 */
   function mapLivePositions(line, items) {
@@ -259,6 +343,7 @@
     $('panelBody').hidden = false;
     $('panelEmpty').hidden = true;
     $('stName').textContent = name;
+    renderEta();
     renderFavBtn();
     document.body.classList.add('sheet-open');
     $('stLines').innerHTML = linesAtStation(state.city, name)

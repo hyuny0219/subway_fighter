@@ -5,7 +5,7 @@
   --text: #e5e7eb;
   --muted: #9ca3af;
   --line: #00a84d;
-  --row: 46px;
+  --row: 60px;
   --accent: #38bdf8;
 }
 * { box-sizing: border-box; }
@@ -92,43 +92,57 @@ body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; }
 .tr.up { background: var(--accent); }
 
 .diagram { display: flex; gap: 22px; overflow: auto; max-height: calc(100vh - 250px); min-height: 320px; padding-top: 8px; align-items: flex-start; }
-.segment { flex: none; min-width: 280px; }
-.segment h3 { font-size: 13px; color: var(--muted); margin: 6px 0 8px; font-weight: 600; }
-.track-wrap { position: relative; }
-.track {
-  position: absolute; left: 66px; width: 6px; border-radius: 3px; background: var(--line);
-  top: calc(var(--row) / 2);
-}
-.st-row {
-  height: var(--row); display: flex; align-items: center; cursor: pointer; position: relative; border-radius: 8px;
-}
-.st-row:hover { background: #1e293b; }
-.st-row.sel { background: #1e3a5f; }
-.st-row .node {
-  position: absolute; left: 61px; width: 16px; height: 16px; border-radius: 50%;
-  background: #fff; border: 4px solid var(--line); z-index: 2;
-}
-.st-row.xfer .node { border-color: #111; width: 18px; height: 18px; left: 60px; border-width: 3px; box-shadow: 0 0 0 2px #fff; }
-.st-row .name { margin-left: 92px; font-weight: 600; }
-.st-row .xf { display: flex; gap: 3px; margin-left: 8px; }
-.xf i {
-  font-style: normal; font-size: 10px; font-weight: 800; color: #fff; border-radius: 8px; padding: 1px 5px; min-width: 16px; text-align: center;
-}
+.segment { flex: 1 1 300px; min-width: 300px; max-width: 560px; }
+.segment h3 { font-size: 13px; color: var(--muted); margin: 6px 0 8px 110px; font-weight: 600; }
 
-.train {
-  position: absolute; z-index: 5; height: 22px; border-radius: 6px; font-size: 11px; font-weight: 700; color: #111;
-  display: flex; align-items: center; gap: 2px; padding: 0 5px; white-space: nowrap; pointer-events: auto;
-  transition: top 1s linear; box-shadow: 0 1px 4px rgba(0,0,0,.5); transform: translateY(-50%);
+/* 운행 방향 탭 */
+.dir-tabs { display: flex; gap: 4px; background: var(--card2); border-radius: 12px; padding: 4px; margin: 10px 0 6px; }
+.dir-tabs button { flex: 1; border: none; background: none; padding: 10px 8px; border-radius: 9px; cursor: pointer; font-size: 15px; color: var(--muted); font-weight: 600; }
+.dir-tabs button.active { background: #e5e7eb; color: #111; font-weight: 800; }
+
+/* 노선: 왼쪽 열차 라벨 · 가운데 선 · 오른쪽 역 이름 */
+.track-wrap { position: relative; }
+.track { position: absolute; left: 82px; width: 8px; border-radius: 4px; background: var(--line); top: calc(var(--row) / 2); }
+.st-row { height: var(--row); display: flex; align-items: center; cursor: pointer; position: relative; }
+.st-row::after { content: ''; position: absolute; left: 100px; right: 0; bottom: 0; border-bottom: 1px solid #263041; }
+.st-row:last-child::after { display: none; }
+.st-row:hover { background: rgba(255, 255, 255, 0.03); }
+.st-row.sel { background: rgba(255, 255, 255, 0.07); }
+.st-row .node { position: absolute; left: 82px; width: 8px; height: 8px; margin: 0 0 0 0; border-radius: 50%; background: #0f172a; z-index: 2; transform: scale(0.75); }
+.st-row.xfer .node { left: 78px; width: 12px; height: 12px; background: #fff; border: 2px solid #0f172a; transform: none; }
+.st-main { margin-left: 112px; min-width: 0; }
+.st-title { display: flex; align-items: center; gap: 8px; }
+.st-row .name { font-size: 17px; font-weight: 600; }
+.st-row.sel .name { font-weight: 800; }
+.st-row .name small { color: var(--muted); font-weight: 400; font-size: 12px; }
+.st-row .xf { display: flex; gap: 4px; flex-wrap: wrap; }
+.xf i { font-style: normal; font-size: 11px; font-weight: 800; color: #fff; text-align: center; }
+.xf i.num { width: 18px; height: 18px; line-height: 18px; border-radius: 50%; }
+.xf i.pill { padding: 2px 7px; border-radius: 999px; }
+.eta { font-size: 14px; margin-top: 3px; }
+.eta:empty { display: none; }
+.eta .min { color: #f87171; font-weight: 700; }
+.eta .muted { color: var(--muted); font-size: 12px; }
+
+/* 열차: 선 위 아이콘 + 왼쪽 라벨 */
+.train { position: absolute; left: 0; z-index: 5; display: flex; align-items: center; transform: translateY(-50%); transition: top 1s linear; cursor: pointer; }
+.tlabel {
+  position: relative; width: 62px; padding: 3px 4px; border: 1px solid #475569; border-radius: 7px; background: #111827;
+  display: grid; text-align: center; line-height: 1.25; margin-right: 9px;
 }
-.train.dn { background: #f59e0b; left: 4px; }
-.train.up { background: var(--accent); left: 84px; }
-.train.dn::after { content: '▼'; font-size: 9px; }
-.train.up::before { content: '▲'; font-size: 9px; }
-.train.express { outline: 2px solid #ef4444; }
-.train.arrive { filter: brightness(1.15); }
-/* 상행 열차 라벨은 역명과 겹치지 않도록 역명 옆 오른쪽 공간에 */
-.st-row .name { min-width: 90px; }
-.train.up { left: auto; right: 0; }
+.tlabel::after { content: ''; position: absolute; right: -6px; top: 50%; margin-top: -5px; border: 5px solid transparent; border-left-color: #475569; border-right: 0; }
+.tlabel b { font-size: 12px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tlabel small { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.ticon {
+  width: 30px; height: 30px; border-radius: 50%; background: #fff; border: 3px solid var(--line); color: var(--line);
+  display: grid; place-items: center; margin-left: -1px; box-shadow: 0 1px 4px rgba(0, 0, 0, .5);
+}
+.ticon svg { width: 17px; height: 17px; }
+.train.sim .ticon { opacity: .85; border-style: dashed; }
+.train.express .tlabel { border-color: #ef4444; }
+.train.express .tlabel::after { border-left-color: #ef4444; }
+.train.sel .tlabel { border-color: #fff; background: #1f2937; }
+.train.sel .ticon { box-shadow: 0 0 0 3px #fff; }
 
 .panel { background: var(--card); border-radius: 14px; padding: 14px; overflow: auto; max-height: calc(100vh - 210px); position: sticky; top: 64px; }
 .panel-empty { color: var(--muted); text-align: center; padding: 40px 10px; }
@@ -198,8 +212,6 @@ body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; }
 .st-route button { flex: 1; border: 1px solid #334155; background: var(--card2); border-radius: 8px; padding: 6px; cursor: pointer; font-size: 13px; }
 
 /* ---------- 열차 · 칸별 혼잡도 ---------- */
-.train { cursor: pointer; }
-.train.sel { outline: 3px solid #fff; z-index: 6; }
 .train-meta { font-size: 13px; color: var(--muted); display: grid; gap: 3px; margin-top: 4px; }
 .train-meta b { color: var(--text); }
 .sub-h { font-size: 15px; margin: 16px 0 8px; }
@@ -219,7 +231,7 @@ body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; }
 
 /* ---------- 모바일 ---------- */
 @media (max-width: 860px) {
-  :root { --row: 46px; }
+  :root { --row: 60px; }
   .top { padding-left: 12px; padding-right: 12px; }
   .brand { font-size: 16px; }
   .clock { font-size: 13px; }
