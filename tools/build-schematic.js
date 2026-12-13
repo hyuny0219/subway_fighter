@@ -123,17 +123,108 @@ function layoutCity(city, o) {
     c.minLen = Math.max(1, steps * o.minSpacing);
     c.flip = 0;
   }
-  // 처음 배치: 실제 위치를 격자에 (구간 길이가 목표와 비슷해지는 배율)
+  /* ---------- 2호선 고리: 가운데 큰 팔각형 둘레에 고정 (공식 노선도의 구성 원칙) ---------- */
+  // 팔각형의 변은 0/45/90도라 다른 노선과 그대로 맞고, 고리 안쪽에 도심 노선이 들어갈 자리가 생긴다
+  const used = new Set();
+  const cell = (x, y) => `${x},${y}`;
+  let ringFrame = null;
+  const ringLine = o.ring && city.lines.find((l) => l.id === o.ring);
+  const ringSeg = ringLine && ringLine.segments.find((sg) => sg.loop);
+  if (ringSeg) {
+    const st = ringSeg.stations.slice(0, -1); // 마지막(첫 역 반복) 제외
+    const n = st.length;
+    const a = o.ringA; // 가로·세로 변 길이 (짝수)
+    const d = o.ringD; // 대각선 변의 가로·세로 칸 수
+    const h = a / 2 + d;
+    const V = [[-a / 2, -h], [a / 2, -h], [h, -a / 2], [h, a / 2], [a / 2, h], [-a / 2, h], [-h, a / 2], [-h, -a / 2]]; // 시계 방향
+    const E = V.map((v, k) => [v, V[(k + 1) % 8]]);
+    const elen = E.map(([p, q]) => Math.hypot(q[0] - p[0], q[1] - p[1]));
+    const P = elen.reduce((x, y) => x + y, 0);
+    const pointAt = (u) => {
+      let r = ((u % P) + P) % P;
+      for (let k = 0; k < 8; k++) {
+        if (r <= elen[k] + 1e-9) {
+          // 변 위에서 격자 칸 단위로 맞춤 (가로·세로 1칸, 대각선 √2)
+          const step = k % 2 === 0 ? 1 : Math.SQRT2;
+          const t = Math.min(elen[k], Math.round(r / step) * step);
+          const [p, q] = E[k];
+          const f = elen[k] ? t / elen[k] : 0;
+          return { p: [Math.round(p[0] + (q[0] - p[0]) * f), Math.round(p[1] + (q[1] - p[1]) * f)], k, u: u - r + (k ? elen.slice(0, k).reduce((x, y) => x + y, 0) : 0) + t };
+        }
+        r -= elen[k];
+      }
+      return { p: V[0], k: 0, u: 0 };
+    };
+    // 시작 위치: 첫 역(시청)이 실제 지도에서 고리의 어느 쪽인지에 맞춤
+    const ringKeysGeo = st.filter((nm) => idx.has(nm)).map((nm) => K[idx.get(nm)]);
+    const gcx = ringKeysGeo.reduce((x, k) => x + k.gx, 0) / ringKeysGeo.length;
+    const gcy = ringKeysGeo.reduce((x, k) => x + k.gy, 0) / ringKeysGeo.length;
+    const g0 = K[idx.get(st[0])];
+    const ang0 = Math.atan2(g0.gy - gcy, g0.gx - gcx);
+    let u0 = 0;
+    let bestD = Infinity;
+    for (let u = 0; u < P; u += P / 720) {
+      const q = pointAt(u).p;
+      const dd = Math.abs(Math.atan2(Math.sin(Math.atan2(q[1], q[0]) - ang0), Math.cos(Math.atan2(q[1], q[0]) - ang0)));
+      if (dd < bestD) {
+        bestD = dd;
+        u0 = u;
+      }
+    }
+    const ringU = new Map();
+    st.forEach((nm, i) => {
+      if (!idx.has(nm)) return;
+      const pt = pointAt(u0 + (i / n) * P);
+      const node = K[idx.get(nm)];
+      node.x = pt.p[0];
+      node.y = pt.p[1];
+      node.fixed = true;
+      ringU.set(nm, u0 + (i / n) * P);
+      used.add(cell(node.x, node.y));
+    });
+    // 고리 위 구간: 팔각형 둘레를 따라
+    const ringPath = (u1, u2) => {
+      const pts = [pointAt(u1).p];
+      let cum = 0;
+      const start = ((u1 % P) + P) % P;
+      let end = ((u2 % P) + P) % P;
+      if (end <= start) end += P;
+      // 사이의 꼭짓점
+      for (let lap = 0; lap < 2; lap++)
+        for (let k = 0; k < 8; k++) {
+          cum = lap * P + elen.slice(0, k + 1).reduce((x, y) => x + y, 0);
+          if (cum > start + 1e-6 && cum < end - 1e-6) pts.push(V[(k + 1) % 8]);
+        }
+      pts.push(pointAt(u2).p);
+      return pts;
+    };
+    const pos = (nm) => st.indexOf(nm);
+    for (const c of chains) {
+      if (!c.lines.includes(o.ring) || !ringU.has(c.a) || !ringU.has(c.b)) continue;
+      const seq = [c.a, ...c.mids, c.b].map(pos);
+      if (seq.some((v) => v < 0)) continue;
+      const fwd = seq.every((v, i) => i === 0 || v === (seq[i - 1] + 1) % n);
+      const bwd = seq.every((v, i) => i === 0 || v === (seq[i - 1] - 1 + n) % n);
+      if (fwd) c.ringPath = ringPath(ringU.get(c.a), ringU.get(c.b));
+      else if (bwd) c.ringPath = ringPath(ringU.get(c.b), ringU.get(c.a)).reverse();
+    }
+    // 다른 역의 처음 위치: 고리의 실제 크기를 팔각형 크기에 맞춘 배율
+    const gr = ringKeysGeo.reduce((x, k) => x + Math.hypot(k.gx - gcx, k.gy - gcy), 0) / ringKeysGeo.length;
+    ringFrame = { cx: gcx, cy: gcy, sc: (h * 0.92) / gr };
+  }
+
+  // 처음 배치: 실제 위치를 격자에 (고리가 있으면 고리 기준, 없으면 구간 길이가 목표와 비슷해지는 배율)
   const ratios = chains
     .filter((c) => c.ia !== c.ib)
     .map((c) => c.T / (Math.hypot(K[c.ia].gx - K[c.ib].gx, K[c.ia].gy - K[c.ib].gy) || 1))
     .sort((a, b) => a - b);
-  const sc = ratios[Math.floor(ratios.length * 0.5)] * o.startScale;
-  const used = new Set();
-  const cell = (x, y) => `${x},${y}`;
+  const sc = ringFrame ? ringFrame.sc : ratios[Math.floor(ratios.length * 0.5)] * o.startScale;
+  const ox = ringFrame ? ringFrame.cx : 0;
+  const oy = ringFrame ? ringFrame.cy : 0;
   for (const n of K) {
-    let x = Math.round(n.gx * sc);
-    let y = Math.round(n.gy * sc);
+    if (n.fixed) continue;
+    let x = Math.round((n.gx - ox) * sc);
+    let y = Math.round((n.gy - oy) * sc);
     // 빈 칸 찾기
     for (let r = 0; used.has(cell(x, y)); r++) {
       let found = false;
@@ -181,6 +272,7 @@ function layoutCity(city, o) {
 
   // 구간 모양: A→B 가 0/45/90도면 직선, 아니면 꺾임 한 번 (flip 으로 어느 쪽을 먼저 갈지)
   const shape = (c) => {
+    if (c.ringPath) return c.ringPath;
     const A = K[c.ia];
     const B = K[c.ib];
     const dx = B.x - A.x;
@@ -277,6 +369,7 @@ function layoutCity(city, o) {
   function selfCost(ci) {
     const c = chains[ci];
     const P = shapes[ci];
+    if (c.ringPath) return 0; // 고리는 고정
     const len = plen(P);
     let cost = ((len - c.T) / c.T) ** 2 * W.len;
     if (len < c.minLen) cost += (c.minLen - len) * W.short;
@@ -302,6 +395,15 @@ function layoutCity(city, o) {
     if (cos < 0.1) return W.turn90;
     return W.turnSharp;
   }
+  // 사각형 틀 밖으로 나간 정도 (외곽 노선을 접어 넣기)
+  const boxW = o.boxW || Infinity;
+  const boxH = o.boxH || Infinity;
+  function boxCost(i) {
+    const n = K[i];
+    const ex = Math.max(0, Math.abs(n.x) - boxW);
+    const ey = Math.max(0, Math.abs(n.y) - boxH);
+    return (ex + ey) * W.box;
+  }
   function nodePairCost(i, j) {
     const d = Math.hypot(K[i].x - K[j].x, K[i].y - K[j].y);
     return d < 0.5 ? 1e6 : d < 1.5 ? W.nodeClose : 0;
@@ -318,6 +420,7 @@ function layoutCity(city, o) {
     for (let cj = 0; cj < chains.length; cj++) if (!mine.has(cj)) cost += nodeOnChain(i, cj);
     for (let j = 0; j < K.length; j++) if (j !== i) cost += nodePairCost(i, j);
     for (const ti of new Set(nodeTurns[i])) cost += turnCost(ti);
+    cost += boxCost(i);
     return cost;
   }
   function refresh(i) {
@@ -334,6 +437,7 @@ function layoutCity(city, o) {
       for (let ni = 0; ni < K.length; ni++) cost += nodeOnChain(ni, ci);
     }
     for (let ti = 0; ti < turns.length; ti++) cost += turnCost(ti);
+    for (let i = 0; i < K.length; i++) cost += boxCost(i);
     return cost;
   }
 
@@ -375,6 +479,7 @@ function layoutCity(city, o) {
     order.sort(() => rand() - 0.5);
     for (const i of order) {
       const n = K[i];
+      if (n.fixed) continue;
       const x0 = n.x;
       const y0 = n.y;
       const before = localCost(i);
@@ -438,6 +543,7 @@ function layoutCity(city, o) {
     let moved = 0;
     for (const i of order) {
       const n = K[i];
+      if (n.fixed) continue;
       const x0 = n.x;
       const y0 = n.y;
       let bc = localCost(i);
@@ -563,7 +669,8 @@ function placeLabels(nodes, pieces, fs) {
   const boxOf = (n, p) => {
     const w = n.name.replace(/\(.*?\)/, '').length * fs * 0.98 + 0.05;
     const h = fs * 1.15;
-    const g = 0.22;
+    const g = p >= 8 ? 0.45 : 0.22; // 8~15: 조금 더 떨어진 자리
+    p %= 8;
     const dx = [g, -g - w, -w / 2, -w / 2, g * 0.7, g * 0.7, -g * 0.7 - w, -g * 0.7 - w][p];
     const dy = [-h / 2, -h / 2, -g - h, g, -g * 0.7 - h, g * 0.7, -g * 0.7 - h, g * 0.7][p];
     return [n.x + dx, n.y + dy, n.x + dx + w, n.y + dy + h];
@@ -581,9 +688,9 @@ function placeLabels(nodes, pieces, fs) {
   for (const i of order) {
     const n = nodes[i];
     let best = null;
-    for (let p = 0; p < 8; p++) {
+    for (let p = 0; p < 16; p++) {
       const b = boxOf(n, p);
-      let cost = p < 2 ? 0 : p < 4 ? 0.4 : 0.6; // 좌우를 선호
+      let cost = (p % 8 < 2 ? 0 : p % 8 < 4 ? 0.4 : 0.6) + (p >= 8 ? 1.5 : 0); // 좌우·가까운 자리를 선호
       for (const pc of pieces) {
         const A = pc.A;
         const B = pc.B;
@@ -591,7 +698,7 @@ function placeLabels(nodes, pieces, fs) {
         if (segHits(b, A, B)) cost += 3;
       }
       for (const m of nodes) if (m !== n && hitBox(b, m.x - 0.18, m.y - 0.18, m.x + 0.18, m.y + 0.18)) cost += 4;
-      for (const q of placed) if (hitBox(b, q[0], q[1], q[2], q[3])) cost += 5;
+      for (const q of placed) if (hitBox(b, q[0], q[1], q[2], q[3])) cost += 14; // 이름끼리 겹침이 가장 나쁨
       if (!best || cost < best.cost) best = { p, cost, b };
     }
     n.lp = best.p;
@@ -616,9 +723,16 @@ const BASE = {
   startScale: 1.0,
   longSpacing: 0.75, // 역 10개 넘는 긴 구간의 역 간격
   minSpacing: 0.7,
-  weights: { cross: 200, overlap: 400, nodeOnLine: 300, nodeNear: 25, nodeClose: 40, len: 3, short: 60, bend: 4, turn45: 3, turn90: 10, turnSharp: 80 },
+  weights: { box: 8, cross: 200, overlap: 400, nodeOnLine: 300, nodeNear: 25, nodeClose: 40, len: 3, short: 60, bend: 4, turn45: 3, turn90: 10, turnSharp: 80 },
 };
-const CITY_OPTS = { capital: {}, busan: {}, daegu: {}, daejeon: {}, gwangju: {} };
+const CITY_OPTS = {
+  // 수도권: 2호선을 가운데 큰 팔각형 고리로 (가로·세로 변 10칸, 대각선 변 7칸 → 지름 약 24칸)
+  capital: { ring: 's2', ringA: 10, ringD: 7, boxW: 27, boxH: 22 },
+  busan: {},
+  daegu: {},
+  daejeon: {},
+  gwangju: {},
+};
 
 const out = {};
 const ov = process.env.SC_OPTS ? JSON.parse(process.env.SC_OPTS) : {};

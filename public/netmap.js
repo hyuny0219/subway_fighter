@@ -165,7 +165,8 @@
       }
       const ANCH = ['start', 'end', 'middle', 'middle', 'start', 'start', 'end', 'end'];
       for (const [name, v] of Object.entries(S.nodes)) {
-        const [x, y, lp = 0] = v;
+        const [x, y, lp0 = 0] = v;
+        const lp = lp0 % 8; // 8~15 는 같은 방향의 조금 더 떨어진 자리
         const ls = [...(linesAt[name] || [])];
         const xfer = ls.length > 1;
         stations.push({ name, x, y, lines: ls });
@@ -175,7 +176,7 @@
         } else {
           mk('circle', { cx: x, cy: y, r: 0.1, class: 'sc-st', stroke: ls[0] ? ls[0].color : '#999', 'stroke-width': 0.055 }, gSt);
         }
-        const g = 0.25 + (xfer ? ((maxPar[name] || 1) - 1) * GAP * 0.5 : 0);
+        const g = (lp0 >= 8 ? 0.48 : 0.25) + (xfer ? ((maxPar[name] || 1) - 1) * GAP * 0.5 : 0);
         const lx = [x + g, x - g, x, x, x + g * 0.75, x + g * 0.75, x - g * 0.75, x - g * 0.75][lp];
         const ly = [y, y, y - g, y + g, y - g * 0.75, y + g * 0.75, y - g * 0.75, y + g * 0.75][lp];
         const dy = ['0.35em', '0.35em', '-0.15em', '0.85em', '-0.1em', '0.8em', '-0.1em', '0.8em'][lp];
