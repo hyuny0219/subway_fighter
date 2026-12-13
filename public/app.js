@@ -23,7 +23,8 @@
     congestionAvailable: false,
     trainKey: null, // 선택한 열차
     viewDir: 1, // 노선도에 보여줄 운행 방향 (1: 하행·외선, -1: 상행·내선)
-    route: { from: null, to: null, mode: 'fast' },
+    route: { from: null, to: null, vias: [], mode: 'fast' },
+    view: 'map', // 'map' 전체 노선도 | 'line' 노선별 보기
     live: null, // { lineId, at, trains, error }
   };
 
@@ -61,15 +62,23 @@
     const b = e.target.closest('[data-city]');
     if (!b) return;
     const city = CITIES.find((c) => c.id === b.dataset.city);
-    selectLine(city.lines[0].id, null);
+    if (state.view === 'map') {
+      state.city = city.id;
+      if (lineById[state.lineId].city !== city.id) state.lineId = city.lines[0].id;
+      renderCities();
+      renderLineChips();
+      renderMap(true);
+      saveHash();
+    } else selectLine(city.lines[0].id, null);
   });
   $('lines').addEventListener('click', (e) => {
     const b = e.target.closest('[data-line]');
     if (b) selectLine(b.dataset.line, state.station && lineById[b.dataset.line].segments.some((s) => s.stations.includes(state.station)) ? state.station : null);
   });
 
-  function selectLine(lineId, station) {
+  function selectLine(lineId, station, opts) {
     const line = lineById[lineId];
+    if (!(opts && opts.keepView)) setViewMode('line', true);
     state.lineId = lineId;
     state.city = line.city;
     state.live = null;
@@ -1065,24 +1074,30 @@
   function routeOpen(open) {
     $('route').hidden = !open;
     if (open) {
-      $('route').scrollIntoView({ block: 'start', behavior: 'smooth' });
+      if (state.view === 'map') $('netmap').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      else $('route').scrollIntoView({ block: 'start', behavior: 'smooth' });
       if (!state.route.from) $('routeFrom').focus();
     }
   }
   $('routeBtn').addEventListener('click', () => routeOpen($('route').hidden));
   $('routeClose').addEventListener('click', () => routeOpen(false));
 
+  const RF = { from: ['routeFrom', 'routeFromList'], to: ['routeTo', 'routeToList'], via: ['routeVia', 'routeViaList'] };
+  function routeCity() {
+    const r = state.route;
+    return (r.from || r.to || r.vias[0] || {}).city || null;
+  }
   function routeSuggest(which) {
-    const input = $(which === 'from' ? 'routeFrom' : 'routeTo');
-    const ul = $(which === 'from' ? 'routeFromList' : 'routeToList');
+    const input = $(RF[which][0]);
+    const ul = $(RF[which][1]);
     const q = norm(input.value);
     if (!q) {
       ul.hidden = true;
       return;
     }
-    const other = state.route[which === 'from' ? 'to' : 'from'];
+    const rc = routeCity();
     const res = index
-      .filter((x) => norm(x.name).includes(q) && (!other || x.city.id === other.city.id))
+      .filter((x) => norm(x.name).includes(q) && (!rc || x.city.id === rc.id))
       .sort((a, b) => (a.city.id === state.city ? 0 : 1) - (b.city.id === state.city ? 0 : 1) || (norm(a.name).startsWith(q) ? 0 : 1) - (norm(b.name).startsWith(q) ? 0 : 1))
       .slice(0, 12);
     ul.innerHTML = res.length
@@ -1095,22 +1110,50 @@
       : '<li style="cursor:default;color:var(--muted)">검색 결과가 없습니다</li>';
     ul.hidden = false;
   }
-  function setRouteStation(which, entry) {
-    state.route[which] = entry;
-    $(which === 'from' ? 'routeFrom' : 'routeTo').value = entry ? entry.name : '';
-    $(which === 'from' ? 'routeFromList' : 'routeToList').hidden = true;
-    if (which === 'from' && entry && !state.route.to) $('routeTo').focus();
+  function setRouteStation(which, entry, quiet) {
+    const r = state.route;
+    // 다른 도시 역을 고르면 경로를 새로 시작
+    const rc = routeCity();
+    if (entry && rc && rc.id !== entry.city.id) {
+      r.from = r.to = null;
+      r.vias = [];
+      $('routeFrom').value = $('routeTo').value = '';
+    }
+    if (which === 'via') {
+      if (entry && r.vias.length < 3 && !r.vias.some((v) => v.name === entry.name)) r.vias.push(entry);
+      $('routeVia').value = '';
+    } else {
+      r[which] = entry;
+      $(RF[which][0]).value = entry ? entry.name : '';
+    }
+    $(RF[which][1]).hidden = true;
+    renderVias();
+    if (!quiet && which === 'from' && entry && !r.to) $('routeTo').focus();
     renderRoute();
   }
-  for (const which of ['from', 'to']) {
-    const input = $(which === 'from' ? 'routeFrom' : 'routeTo');
-    const ul = $(which === 'from' ? 'routeFromList' : 'routeToList');
+  function renderVias() {
+    $('routeVias').innerHTML = state.route.vias
+      .map((v, i) => `<span class="via-chip">경유 ${i + 1} · ${esc(v.name)} <button data-rm="${i}" aria-label="${esc(v.name)} 경유 빼기">✕</button></span>`)
+      .join('');
+  }
+  $('routeVias').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-rm]');
+    if (!b) return;
+    state.route.vias.splice(Number(b.dataset.rm), 1);
+    renderVias();
+    renderRoute();
+  });
+  for (const which of ['from', 'via', 'to']) {
+    const input = $(RF[which][0]);
+    const ul = $(RF[which][1]);
     input.addEventListener('input', () => {
-      state.route[which] = null;
+      if (which !== 'via') {
+        state.route[which] = null;
+        renderRoute();
+      }
       routeSuggest(which);
-      renderRoute();
     });
-    input.addEventListener('focus', () => input.value && !state.route[which] && routeSuggest(which));
+    input.addEventListener('focus', () => input.value && (which === 'via' || !state.route[which]) && routeSuggest(which));
     ul.addEventListener('click', (e) => {
       const li = e.target.closest('[data-i]');
       if (li) setRouteStation(which, index[Number(li.dataset.i)]);
@@ -1120,14 +1163,17 @@
     if (!e.target.closest('.route-field')) {
       $('routeFromList').hidden = true;
       $('routeToList').hidden = true;
+      $('routeViaList').hidden = true;
     }
   });
   $('routeSwap').addEventListener('click', () => {
     const { from, to } = state.route;
     state.route.from = to;
     state.route.to = from;
+    state.route.vias.reverse();
     $('routeFrom').value = to ? to.name : '';
     $('routeTo').value = from ? from.name : '';
+    renderVias();
     renderRoute();
   });
   $('routeMode').addEventListener('click', (e) => {
@@ -1196,9 +1242,10 @@
 
   function renderRoute() {
     const box = $('routeResult');
-    const { from, to, mode } = state.route;
+    const { from, to, vias, mode } = state.route;
     if (!from || !to) {
-      box.innerHTML = '<p class="note">출발역과 도착역을 고르면 소요 시간과 경로를 알려드려요. 역 패널의 「출발역으로/도착역으로」 버튼도 쓸 수 있어요.</p>';
+      box.innerHTML = '<p class="note">출발역과 도착역을 고르면 소요 시간과 경로를 알려드려요. 전체 노선도에서 역을 누르거나, 역 패널의 「출발역으로/도착역으로」 버튼도 쓸 수 있어요.</p>';
+      updateMapRoute(null);
       return;
     }
     if (from.city.id !== to.city.id) {
@@ -1212,11 +1259,13 @@
     } else {
       ({ min: t, dayType } = SD.nowKST());
     }
-    const p = Route.plan(from.city, from.name, to.name, { mode, dayType, t, timesFor: officialTimesFor });
+    const p = Route.planVia(from.city, [from.name, ...vias.map((v) => v.name), to.name], { mode, dayType, t, timesFor: officialTimesFor });
     if (p.error) {
       box.innerHTML = `<p class="note err">${esc(p.error)}</p>`;
+      updateMapRoute(null);
       return;
     }
+    updateMapRoute(p);
     const steps = [];
     p.legs.forEach((l, i) => {
       if (l.walkBefore) steps.push(`<li class="walk">🚶 ${esc(l.from)}에서 ${esc(l.line.name)}(으)로 환승 · 도보 약 ${l.walkBefore}분${l.waitMin ? ` · 대기 ${Math.round(l.waitMin)}분` : ''}</li>`);
@@ -1226,13 +1275,15 @@
         <span class="lchip" style="background:${l.line.color}">${esc(l.line.name)}</span>
         <div class="leg-main"><b>${esc(l.from)} → ${esc(l.to)}</b>
           <div class="sub">${esc(towards)} · ${l.stops}개 역 · ${fmtDur(l.rideMin)}</div>
-          <div class="sub">${l.board !== null ? `${SD.fmt(l.board)} 탑승 → ${SD.fmt(l.arrive)} 도착` : '운행 종료 (막차 이후)'}</div></div></li>`);
+          <div class="sub">${l.board !== null ? `${SD.fmt(l.board)} 탑승 → ${SD.fmt(l.arrive)} 도착` : '운행 종료 (막차 이후)'}</div>
+          ${l.passVias && l.passVias.length ? `<div class="sub via-pass">📍 경유 ${esc(l.passVias.join(', '))} (갈아타지 않고 통과)</div>` : ''}</div></li>`);
+      if (p.vias.includes(l.to) && i + 1 < p.legs.length) steps.push(`<li class="walk via-stop">📍 경유역 ${esc(l.to)}</li>`);
     });
     box.innerHTML = `
       <div class="route-sum">
         <div class="big">${fmtDur(p.totalMin)}</div>
         <div>${p.lastTrainMissed ? '<span class="err">막차가 끊긴 구간이 있어요</span>' : `<b>${SD.fmt(p.arriveAt)}</b> 도착 예정`}</div>
-        <div class="sub">탑승 ${fmtDur(p.rideMin)} · 대기 ${fmtDur(p.waitMin)} · 도보 ${p.walkMin}분 · 환승 ${p.transfers}회 · ${p.stations}개 역</div>
+        <div class="sub">탑승 ${fmtDur(p.rideMin)} · 대기 ${fmtDur(p.waitMin)} · 도보 ${p.walkMin}분 · 환승 ${p.transfers}회 · ${p.stations}개 역${p.vias.length ? ` · 경유 ${esc(p.vias.join(', '))}` : ''}</div>
       </div>
       <ol class="route-steps">${steps.join('')}</ol>
       <p class="note">※ 승차 시간은 평균 역간 소요시간으로 계산한 예상값이고, 열차 대기는 ${p.official ? '서울시 <b>공식 시간표</b>(가능한 구간) 또는 ' : ''}예상 시간표 기준입니다. 급행·실제 지연은 반영되지 않습니다. 구간을 누르면 노선도로 이동합니다.</p>`;
@@ -1242,23 +1293,193 @@
     if (li) selectLine(li.dataset.line, li.dataset.st);
   });
 
+
+  /* ---------- 전체 노선도 ---------- */
+  let netmap = null;
+  let mapRenderedCity = null;
+  // 길찾기 카드: 전체 노선도에서는 지도 위에 띄워 지도가 밀리지 않게, 노선별 보기에서는 원래 자리
+  const routeHome = { parent: $('route').parentNode, next: $('route').nextSibling };
+  const wide = window.matchMedia('(min-width: 861px)');
+  function placeRouteCard() {
+    const card = $('route');
+    if (state.view === 'map' && wide.matches) {
+      // PC: 오른쪽 패널 맨 위 (지도는 비워 둠)
+      if (card.parentNode !== $('panel')) $('panel').insertBefore(card, $('panel').firstChild);
+      card.classList.remove('floating');
+      card.classList.add('in-panel');
+    } else if (state.view === 'map') {
+      if (card.parentNode !== $('netmap')) $('netmap').appendChild(card);
+      card.classList.remove('in-panel');
+      card.classList.add('floating');
+    } else if (card.parentNode !== routeHome.parent) {
+      routeHome.parent.insertBefore(card, routeHome.next);
+      card.classList.remove('floating', 'in-panel');
+    }
+  }
+  wide.addEventListener('change', placeRouteCard);
+  function setViewMode(v, quiet) {
+    state.view = v;
+    placeRouteCard();
+    $('mapView').hidden = v !== 'map';
+    $('lineView').hidden = v !== 'line';
+    document.querySelectorAll('#viewTabs button').forEach((b) => b.classList.toggle('active', b.dataset.view === v));
+    document.body.classList.toggle('view-map', v === 'map');
+    if (v === 'map') renderMap(false);
+    if (!quiet) saveHash();
+  }
+  function openMap(cityId) {
+    state.city = cityId || state.city;
+    if (lineById[state.lineId].city !== state.city) state.lineId = CITIES.find((c) => c.id === state.city).lines[0].id;
+    renderCities();
+    renderLineChips();
+    setViewMode('map', true);
+    renderMap(true);
+    saveHash();
+  }
+  $('viewTabs').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-view]');
+    if (!b) return;
+    if (b.dataset.view === 'map') openMap(state.city);
+    else selectLine(state.lineId, state.station && lineById[state.lineId].segments.some((sg) => sg.stations.includes(state.station)) ? state.station : null);
+  });
+
+  function renderMap(resetView) {
+    if (state.view !== 'map') return;
+    const city = CITIES.find((c) => c.id === state.city);
+    if (!netmap) {
+      netmap = NetMap.create($('netmap'), {
+        onStation: showStationPop,
+        onLine: (id) => {
+          hidePop();
+          selectLine(id, null);
+        },
+        onEmpty: hidePop,
+      });
+    }
+    if (mapRenderedCity !== city.id) {
+      netmap.render(city, window.SUBWAY_COORDS || {});
+      mapRenderedCity = city.id;
+      resetView = true;
+    }
+    if (resetView) {
+      // 수도권은 서울 도심 중심으로, 나머지는 전체가 보이게
+      if (city.id === 'capital') netmap.focus('시청', 30);
+      else netmap.fit();
+    }
+    updateMapRoute(lastPlan);
+  }
+  $('nmIn').addEventListener('click', () => netmap && netmap.zoomIn());
+  $('nmOut').addEventListener('click', () => netmap && netmap.zoomOut());
+  $('nmFit').addEventListener('click', () => netmap && netmap.fit());
+
+  window.__netmap = () => netmap; // 테스트·디버그용
+
+  let lastPlan = null;
+  function updateMapRoute(p) {
+    lastPlan = p;
+    if (!netmap || state.view !== 'map') return;
+    const r = state.route;
+    const rc = routeCity();
+    if (!rc || rc.id !== mapRenderedCity) return netmap.clearRoute();
+    const marks = [];
+    if (r.from) marks.push({ name: r.from.name, kind: 'from' });
+    r.vias.forEach((v) => marks.push({ name: v.name, kind: 'via' }));
+    if (r.to) marks.push({ name: r.to.name, kind: 'to' });
+    netmap.showRoute(p ? p.legs : [], marks, window.SUBWAY_COORDS || {});
+  }
+
+  /* 역 팝업: 출발 / 경유 / 도착 / 역 정보 */
+  let popStation = null;
+  function showStationPop(name, cx, cy) {
+    const entry = index.find((x) => x.name === name && x.city.id === state.city);
+    if (!entry) return;
+    popStation = entry;
+    const pop = $('nmPop');
+    pop.innerHTML = `<div class="nm-pop-head"><b>${esc(name)}</b> <button class="nm-pop-x" data-act="close" aria-label="닫기">✕</button></div>
+      <div class="nm-pop-lines">${entry.lines.map((l) => `<button data-line="${l.id}" style="background:${l.color}">${esc(l.name)}</button>`).join('')}</div>
+      <div class="nm-pop-acts">
+        <button data-act="from" class="a-from">출발</button>
+        <button data-act="via" class="a-via">경유</button>
+        <button data-act="to" class="a-to">도착</button>
+        <button data-act="info">역 정보</button>
+      </div>`;
+    pop.hidden = false;
+    const box = $('netmap').getBoundingClientRect();
+    const w = pop.offsetWidth;
+    const h = pop.offsetHeight;
+    let x = cx - box.left - w / 2;
+    let y = cy - box.top - h - 14;
+    if (y < 6) y = cy - box.top + 16;
+    x = Math.max(6, Math.min(box.width - w - 6, x));
+    y = Math.max(6, Math.min(box.height - h - 6, y));
+    pop.style.left = `${x}px`;
+    pop.style.top = `${y}px`;
+  }
+  function hidePop() {
+    $('nmPop').hidden = true;
+    popStation = null;
+  }
+  $('nmPop').addEventListener('pointerdown', (e) => e.stopPropagation());
+  $('nmPop').addEventListener('click', (e) => {
+    const entry = popStation;
+    if (!entry) return;
+    const lb = e.target.closest('[data-line]');
+    if (lb) {
+      hidePop();
+      return selectLine(lb.dataset.line, entry.name);
+    }
+    const act = (e.target.closest('[data-act]') || {}).dataset;
+    if (!act) return;
+    if (act.act === 'close') return hidePop();
+    if (act.act === 'info') {
+      hidePop();
+      if (!entry.lines.some((l) => l.id === state.lineId)) state.lineId = entry.lines[0].id;
+      return selectStation(entry.name);
+    }
+    hidePop();
+    $('route').hidden = false;
+    setRouteStation(act.act, entry, true);
+    if (act.act === 'from' && !state.route.to) showToast(`출발: ${entry.name} — 이제 도착역을 눌러 주세요`);
+    else if (act.act === 'to' && !state.route.from) showToast(`도착: ${entry.name} — 이제 출발역을 눌러 주세요`);
+    else if (act.act === 'via') showToast(`경유역 추가: ${entry.name}`);
+  });
+
+  let toastTimer = null;
+  function showToast(msg) {
+    const t = $('toast');
+    t.textContent = msg;
+    t.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => (t.hidden = true), 2600);
+  }
+
   /* ---------- URL 상태 ---------- */
   function saveHash() {
-    const p = new URLSearchParams({ line: state.lineId });
+    const p = new URLSearchParams(state.view === 'map' ? { map: state.city } : { line: state.lineId });
     if (state.station) p.set('st', state.station);
     history.replaceState(null, '', '#' + p.toString());
   }
   // 주소의 #line=..&st=.. 가 바뀌면 (뒤로가기, 링크) 따라가기
   window.addEventListener('hashchange', () => {
-    const { lineId, station } = loadHash();
-    if (lineId === state.lineId && (station || null) === state.station) return;
+    const { lineId, station, view, city } = loadHash();
+    if (view === 'map') {
+      if (state.view !== 'map' || state.city !== city) openMap(city);
+      return;
+    }
+    if (state.view === 'line' && lineId === state.lineId && (station || null) === state.station) return;
     const ok = station && lineById[lineId].segments.some((sg) => sg.stations.includes(station));
     selectLine(lineId, ok ? station : null);
   });
   function loadHash() {
     const p = new URLSearchParams(location.hash.slice(1));
     const l = lineById[p.get('line')];
-    return { lineId: l ? l.id : 's2', station: p.get('st') };
+    const mapCity = p.get('map');
+    return {
+      view: l && !p.has('map') ? 'line' : 'map',
+      city: CITIES.some((c) => c.id === mapCity) ? mapCity : l ? l.city : 'capital',
+      lineId: l ? l.id : 's2',
+      station: p.get('st'),
+    };
   }
 
   /* ---------- 시작 ---------- */
@@ -1281,9 +1502,17 @@
     }
     renderFavs();
     updateOnline();
-    const { lineId, station } = loadHash();
-    const ok = station && lineById[lineId].segments.some((s) => s.stations.includes(station));
-    selectLine(lineId, ok ? station : null);
+    const h = loadHash();
+    if (h.view === 'map') {
+      state.lineId = CITIES.find((c) => c.id === h.city).lines[0].id;
+      state.city = h.city;
+      renderCities();
+      renderLineChips();
+      openMap(h.city);
+    } else {
+      const ok = h.station && lineById[h.lineId].segments.some((s) => s.stations.includes(h.station));
+      selectLine(h.lineId, ok ? h.station : null);
+    }
     tick();
     setInterval(tick, 1000);
     // 패널 주기적 갱신 (도착 정보 20초, 시간표 하이라이트 1분)

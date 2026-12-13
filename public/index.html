@@ -40,17 +40,25 @@
       <button class="close" id="routeClose" aria-label="길찾기 닫기">✕</button>
     </div>
     <div class="route-inputs">
-      <div class="route-field">
-        <span class="dot-from">출발</span>
-        <input id="routeFrom" type="search" placeholder="출발역" autocomplete="off" />
-        <ul class="search-results" id="routeFromList" hidden></ul>
+      <div class="route-stack">
+        <div class="route-field">
+          <span class="dot-from">출발</span>
+          <input id="routeFrom" type="search" placeholder="출발역" autocomplete="off" />
+          <ul class="search-results" id="routeFromList" hidden></ul>
+        </div>
+        <div class="route-vias" id="routeVias"></div>
+        <div class="route-field">
+          <span class="dot-via">경유</span>
+          <input id="routeVia" type="search" placeholder="경유역 추가 (선택, 최대 3개)" autocomplete="off" />
+          <ul class="search-results" id="routeViaList" hidden></ul>
+        </div>
+        <div class="route-field">
+          <span class="dot-to">도착</span>
+          <input id="routeTo" type="search" placeholder="도착역" autocomplete="off" />
+          <ul class="search-results" id="routeToList" hidden></ul>
+        </div>
       </div>
       <button class="swap" id="routeSwap" aria-label="출발·도착 바꾸기">⇅</button>
-      <div class="route-field">
-        <span class="dot-to">도착</span>
-        <input id="routeTo" type="search" placeholder="도착역" autocomplete="off" />
-        <ul class="search-results" id="routeToList" hidden></ul>
-      </div>
     </div>
     <div class="route-opts">
       <div class="seg-btns" id="routeMode">
@@ -76,6 +84,22 @@
 
   <main class="layout">
     <section class="map-pane">
+      <div class="view-tabs" id="viewTabs">
+        <button data-view="map">🗺 전체 노선도</button>
+        <button data-view="line">노선별 보기</button>
+      </div>
+      <div id="mapView" hidden>
+        <div class="netmap" id="netmap">
+          <div class="nm-controls">
+            <button id="nmIn" aria-label="확대">＋</button>
+            <button id="nmOut" aria-label="축소">－</button>
+            <button id="nmFit" aria-label="전체 보기">⤢</button>
+          </div>
+          <div class="nm-hint" id="nmHint">노선을 누르면 노선별 보기 · 역을 누르면 출발/경유/도착 지정</div>
+          <div class="nm-pop" id="nmPop" hidden></div>
+        </div>
+      </div>
+      <div id="lineView">
       <div class="map-head">
         <h1 id="lineTitle"></h1>
         <span id="sourceBadge" class="badge"></span>
@@ -83,6 +107,7 @@
       <div class="dir-tabs" id="dirTabs" role="tablist" aria-label="운행 방향"></div>
       <div class="legend"><span id="trainCount"></span></div>
       <div id="diagram" class="diagram"></div>
+      </div>
     </section>
 
     <aside class="panel" id="panel">
@@ -126,15 +151,19 @@
     </aside>
   </main>
 
+  <div class="toast" id="toast" role="status" hidden></div>
+
   <footer class="foot">
-    실시간 위치·도착·공식 시간표: 서울 열린데이터광장 (수도권, API 키 설정 시) · 그 외는 평균 배차 기반 <b>예상</b> 정보입니다.
+    실시간 위치·도착·공식 시간표: 서울 열린데이터광장 (수도권, API 키 설정 시) · 역 좌표: 공공데이터포털 전국도시철도역사정보표준데이터 · 그 외는 평균 배차 기반 <b>예상</b> 정보입니다.
   </footer>
 
   <script src="config.js"></script>
   <script src="data.js"></script>
+  <script src="coords.js"></script>
   <script src="schedule.js"></script>
   <script src="route.js"></script>
   <script src="congestion.js"></script>
+  <script src="netmap.js"></script>
   <script src="app.js"></script>
   <script>
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {

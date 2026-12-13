@@ -138,11 +138,30 @@
    * 경로 계산
    * @returns {{ legs, totalMin, rideMin, waitMin, walkMin, transfers, departAt, arriveAt, lastTrainMissed }}
    */
-  function plan(city, fromName, toName, opts) {
+  /**
+   * 경로 계산 (경유역 포함)
+   * @param stops [출발, 경유..., 도착]
+   * @returns {{ legs, totalMin, rideMin, waitMin, walkMin, transfers, departAt, arriveAt, lastTrainMissed, vias }}
+   */
+  function planVia(city, stops, opts) {
     const o = Object.assign({ mode: 'fast', dayType: 'weekday', t: 8 * 60 }, opts || {});
-    if (fromName === toName) return { error: '출발역과 도착역이 같습니다.' };
-    const edges = shortestPath(city, fromName, toName, o.mode);
-    if (!edges) return { error: '경로를 찾을 수 없습니다.' };
+    const list = stops.filter(Boolean);
+    if (list.length < 2) return { error: '출발역과 도착역을 골라 주세요.' };
+    for (let i = 1; i < list.length; i++) if (list[i] === list[i - 1]) return { error: `같은 역(${list[i]})이 연달아 있습니다.` };
+
+    // 구간별 최단 경로를 이어 붙인다. 경유역에서 노선이 바뀌면 환승(도보)을 넣고,
+    // 같은 노선·방향으로 이어지면 그대로 타고 가므로(toLegs 가 합침) 대기 없음
+    const edges = [];
+    for (let i = 0; i + 1 < list.length; i++) {
+      const part = shortestPath(city, list[i], list[i + 1], o.mode);
+      if (!part) return { error: `${list[i]} → ${list[i + 1]} 경로를 찾을 수 없습니다.` };
+      const prev = edges.length ? edges[edges.length - 1].ride : null;
+      const next = part[0] && (part[0].ride || (part[1] && part[1].ride));
+      if (prev && next && part[0].ride && (prev.line !== next.line || prev.seg !== next.seg)) {
+        edges.push({ transfer: { walk: prev.line === next.line ? WALK_SAME_LINE : WALK_OTHER_LINE } });
+      }
+      edges.push(...part);
+    }
     const legs = toLegs(edges);
     let t = o.t;
     let wait = 0;
@@ -156,6 +175,7 @@
       const times = official || SD.stationTimes(l.line, l.seg, boardIndex(l.seg, l.fromIdx, l.dir), o.dayType, l.dir);
       l.official = Boolean(official);
       const next = times.find((x) => x >= t - 0.01);
+      l.waitMin = 0;
       if (next === undefined) {
         missed = true; // 막차 이후 — 대기 없이 운행 시간만 더함
         l.board = null;
@@ -167,6 +187,14 @@
       }
       t += l.rideMin;
       l.arrive = l.board === null ? null : t;
+      // 이 구간 안에서 지나가는 경유역 (내리지 않고 통과)
+      const passed = [];
+      const step = l.dir;
+      for (let k = l.fromIdx + step; k !== l.toIdx; k += step) {
+        if (k < 0 || k >= l.seg.stations.length) break;
+        if (list.slice(1, -1).includes(l.seg.stations[k])) passed.push(l.seg.stations[k]);
+      }
+      l.passVias = passed;
     }
     const ride = legs.reduce((s, l) => s + l.rideMin, 0);
     return {
@@ -182,9 +210,15 @@
       lastTrainMissed: missed,
       official: legs.some((l) => l.official),
       stations: legs.reduce((s, l) => s + l.stops, 0),
+      vias: list.slice(1, -1),
     };
   }
 
-  root.Route = { plan, buildGraph, shortestPath };
+  function plan(city, fromName, toName, opts) {
+    if (fromName === toName) return { error: '출발역과 도착역이 같습니다.' };
+    return planVia(city, [fromName, toName], opts);
+  }
+
+  root.Route = { plan, planVia, buildGraph, shortestPath };
   if (typeof module !== 'undefined') module.exports = root.Route;
 })();

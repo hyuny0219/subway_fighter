@@ -229,6 +229,62 @@ body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; }
 .cong-legend { display: flex; gap: 10px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin-top: 8px; }
 .cong-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
 
+/* ---------- 보기 전환 · 전체 노선도 ---------- */
+.view-tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+.view-tabs button { border: 1px solid #334155; background: var(--card2); border-radius: 999px; padding: 7px 14px; cursor: pointer; font-weight: 700; color: var(--muted); }
+.view-tabs button.active { background: var(--text); color: #111; border-color: var(--text); }
+.netmap { position: relative; height: calc(100vh - 250px); min-height: 420px; border-radius: 12px; overflow: hidden; background: #0b1220; border: 1px solid #1e293b; touch-action: none; user-select: none; -webkit-user-select: none; }
+.netmap-svg { width: 100%; height: 100%; display: block; cursor: grab; }
+.netmap-svg:active { cursor: grabbing; }
+.nm-line { fill: none; stroke-width: 4; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; opacity: .95; }
+.has-route .nm-line { opacity: .22; }
+.nm-st { stroke-width: 5; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.nm-xfer-o { stroke: #0b1220; stroke-width: 10; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.nm-xfer { stroke-width: 7; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.nm-label { fill: #e5e7eb; paint-order: stroke; stroke: #0b1220; stroke-width: 0.28em; stroke-linejoin: round; font-weight: 600; display: none; pointer-events: none; }
+.z-xfer .nm-label.xfer, .z-all .nm-label { display: inline; }
+.has-route .nm-label { opacity: .5; }
+.nm-route-casing { fill: none; stroke: #fff; stroke-width: 12; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.nm-route-line { fill: none; stroke-width: 8; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.nm-mark { stroke-width: 18; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.nm-mark.from { stroke: #2563eb; }
+.nm-mark.via { stroke: #a855f7; }
+.nm-mark.to { stroke: #e11d48; }
+.nm-mark-label { font-weight: 800; text-anchor: middle; paint-order: stroke; stroke: #0b1220; stroke-width: 0.3em; stroke-linejoin: round; fill: #fff; }
+.nm-mark-label.from { fill: #93c5fd; }
+.nm-mark-label.via { fill: #d8b4fe; }
+.nm-mark-label.to { fill: #fda4af; }
+.nm-controls { position: absolute; right: 10px; top: 10px; display: grid; gap: 6px; z-index: 3; }
+.nm-controls button { width: 38px; height: 38px; border-radius: 10px; border: 1px solid #334155; background: rgba(17, 24, 39, .92); font-size: 18px; cursor: pointer; }
+.nm-hint { position: absolute; left: 10px; bottom: 10px; right: 60px; font-size: 12px; color: var(--muted); background: rgba(11, 18, 32, .8); padding: 5px 9px; border-radius: 8px; pointer-events: none; z-index: 2; width: max-content; max-width: calc(100% - 70px); }
+.nm-pop { position: absolute; z-index: 5; background: #111827; border: 1px solid #334155; border-radius: 12px; padding: 10px; width: 230px; box-shadow: 0 8px 24px rgba(0, 0, 0, .55); }
+.nm-pop-head { display: flex; justify-content: space-between; align-items: center; font-size: 17px; }
+.nm-pop-x { background: none; border: none; color: var(--muted); font-size: 16px; cursor: pointer; }
+.nm-pop-lines { display: flex; gap: 4px; flex-wrap: wrap; margin: 6px 0 8px; }
+.nm-pop-lines button { border: none; border-radius: 999px; color: #fff; font-size: 11px; font-weight: 800; padding: 3px 8px; cursor: pointer; }
+.nm-pop-acts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.nm-pop-acts button { padding: 8px 0; border-radius: 8px; border: 1px solid #374151; background: var(--card2); font-weight: 800; font-size: 13px; cursor: pointer; }
+.nm-pop-acts .a-from { background: #1d4ed8; border-color: #1d4ed8; }
+.nm-pop-acts .a-via { background: #7e22ce; border-color: #7e22ce; }
+.nm-pop-acts .a-to { background: #be123c; border-color: #be123c; }
+.toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: #111827; border: 1px solid #334155; padding: 10px 16px; border-radius: 999px; z-index: 60; font-size: 14px; box-shadow: 0 6px 20px rgba(0, 0, 0, .5); max-width: 92vw; }
+
+/* 전체 노선도 위에 띄운 길찾기 카드 */
+.route.floating { position: absolute; left: 10px; top: 10px; z-index: 4; margin: 0; width: min(370px, calc(100% - 70px)); max-height: calc(100% - 56px); overflow: auto; background: rgba(17, 24, 39, .97); box-shadow: 0 8px 24px rgba(0, 0, 0, .5); }
+.route.floating ~ .nm-hint { display: none; }
+.route.in-panel { margin: 0 0 12px; padding: 0 0 12px; border: none; border-bottom: 1px solid #263041; border-radius: 0; }
+
+/* 길찾기: 출발 · 경유 · 도착 */
+.route-inputs { grid-template-columns: 1fr auto; }
+.route-stack { display: grid; gap: 6px; }
+.dot-via { font-size: 12px; font-weight: 800; padding: 3px 7px; border-radius: 6px; white-space: nowrap; background: #7e22ce; }
+.route-vias { display: flex; gap: 6px; flex-wrap: wrap; }
+.route-vias:empty { display: none; }
+.via-chip { background: #3b0764; border: 1px solid #7e22ce; border-radius: 999px; padding: 3px 4px 3px 10px; font-size: 13px; display: inline-flex; align-items: center; gap: 4px; }
+.via-chip button { background: none; border: none; color: #d8b4fe; cursor: pointer; font-size: 12px; }
+.via-pass { color: #d8b4fe !important; }
+.route-steps li.via-stop { color: #d8b4fe; font-weight: 700; }
+
 /* ---------- 모바일 ---------- */
 @media (max-width: 860px) {
   :root { --row: 60px; }
@@ -263,8 +319,12 @@ body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; }
   .tabs button { padding: 10px; }
   .st-row { touch-action: manipulation; }
   .route { margin: 0 8px 10px; }
-  .route-inputs { grid-template-columns: 1fr; }
-  .swap { justify-self: end; margin: -4px 0; width: 32px; height: 32px; }
+  .route-inputs { grid-template-columns: 1fr auto; }
+  .swap { align-self: center; width: 32px; height: 32px; }
+  .netmap { height: 70dvh; min-height: 360px; }
+  .route.floating { left: 8px; right: 54px; width: auto; max-height: 58%; padding: 10px; }
+  .route.floating .route-sum .big { font-size: 22px; }
+  body.sheet-open .netmap { height: 40dvh; }
   .route-btn { padding: 5px 8px; font-size: 13px; }
   .car-box { height: 80px; }
   .car-box span { font-size: 9px; letter-spacing: -0.3px; }

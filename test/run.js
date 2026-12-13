@@ -52,7 +52,24 @@ const fast = Route.plan(cap, '노원', '잠실', { mode: 'fast', dayType: 'weekd
 assert(few.transfers <= fast.transfers, '최소 환승');
 assert(Route.plan(cap, '강남', '서면').error, '다른 도시');
 assert(Route.plan(cap, '강남', '노원', { dayType: 'weekday', t: 25 * 60 }).lastTrainMissed, '막차 이후');
+// 경유: 같은 노선이면 갈아타지 않고 통과, 다른 노선이면 환승
+const v1 = Route.planVia(cap, ['강남', '역삼', '삼성'], { dayType: 'weekday', t: 8 * 60 });
+assert(v1.transfers === 0 && v1.legs[0].passVias.join() === '역삼', '경유 통과');
+const v2 = Route.planVia(cap, ['서울역', '잠실', '강남'], { dayType: 'weekday', t: 8 * 60 });
+assert(!v2.error && v2.vias.join() === '잠실' && v2.totalMin > r1.totalMin, '경유하면 더 오래 걸림');
+assert(Route.planVia(cap, ['강남', '강남', '역삼']).error, '같은 역 연속');
+// 이름만 같은 다른 역은 환승역이 아님 (5호선 양평 ≠ 경의중앙 양평)
+const yp = Route.plan(cap, '영등포구청', '양평(경의중앙)', { dayType: 'weekday', t: 9 * 60 });
+assert(!yp.error && yp.totalMin > 60, '양평 구분 ' + yp.totalMin);
 console.log('OK — 길찾기');
+
+// 전체 노선도용 역 좌표: 모든 역에 있음
+global.window = global.window || {};
+require('../public/coords.js');
+const missingCoords = [];
+for (const c of CITIES) for (const l of c.lines) for (const sg of l.segments) for (const st of sg.stations) if (!window.SUBWAY_COORDS[`${l.id}|${st}`]) missingCoords.push(`${l.id}|${st}`);
+assert.deepStrictEqual(missingCoords, [], '좌표 없음');
+console.log('OK — 역 좌표');
 
 // 혼잡도 추정
 const C = require('../public/congestion.js');
