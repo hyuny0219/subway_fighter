@@ -1007,7 +1007,7 @@
           const left = state.skUsage ? state.skUsage.left : null;
           statButton = left === 0
             ? `<p class="note">SK 혼잡도 API 이번 달 사용량을 모두 써서 통계를 새로 불러올 수 없어요.</p>`
-            : `<button class="spend-btn" data-spend='${esc(JSON.stringify(q))}'>📊 SK 통계로 보기 (${esc(q.station)}역 ${q.hh}시대${left !== null ? ` · 이번 달 남은 횟수 ${left}회` : ''})</button>`;
+            : `<button class="spend-btn" data-spend='${esc(JSON.stringify(q))}'>SK 통계로 보기 (${esc(q.station)}역 ${q.hh}시대${left !== null ? ` · 이번 달 남은 횟수 ${left}회` : ''})</button>`;
         } else if (e.status === 'quota') {
           liveNote = `${liveNote ? liveNote + ', ' : ''}SK 혼잡도 API 이번 달 사용량을 모두 써서`;
         } else if (e.status === 'error') {
@@ -1303,16 +1303,16 @@
     renderMapRouteBar(p);
     const steps = [];
     p.legs.forEach((l, i) => {
-      if (l.walkBefore) steps.push(`<li class="walk">🚶 ${esc(l.from)}에서 ${esc(l.line.name)}(으)로 환승 · 도보 약 ${l.walkBefore}분${l.waitMin ? ` · 대기 ${Math.round(l.waitMin)}분` : ''}</li>`);
-      else if (i === 0 && l.waitMin >= 0.5) steps.push(`<li class="walk">⏱ 첫 열차까지 대기 ${Math.round(l.waitMin)}분</li>`);
+      if (l.walkBefore) steps.push(`<li class="walk">${esc(l.from)}에서 ${esc(l.line.name)}(으)로 환승 · 도보 약 ${l.walkBefore}분${l.waitMin ? ` · 대기 ${Math.round(l.waitMin)}분` : ''}</li>`);
+      else if (i === 0 && l.waitMin >= 0.5) steps.push(`<li class="walk">첫 열차까지 대기 ${Math.round(l.waitMin)}분</li>`);
       const towards = /순환$/.test(l.towards) ? l.towards : `${l.towards} 방면`;
       steps.push(`<li class="leg" style="--c:${l.line.color}" data-line="${l.line.id}" data-st="${esc(l.from)}">
         <span class="lchip" style="background:${l.line.color}">${esc(l.line.name)}</span>
         <div class="leg-main"><b>${esc(l.from)} → ${esc(l.to)}</b>
           <div class="sub">${esc(towards)} · ${l.stops}개 역 · ${fmtDur(l.rideMin)}</div>
           <div class="sub">${l.board !== null ? `${SD.fmt(l.board)} 탑승 → ${SD.fmt(l.arrive)} 도착` : '운행 종료 (막차 이후)'}</div>
-          ${l.passVias && l.passVias.length ? `<div class="sub via-pass">📍 경유 ${esc(l.passVias.join(', '))} (갈아타지 않고 통과)</div>` : ''}</div></li>`);
-      if (p.vias.includes(l.to) && i + 1 < p.legs.length) steps.push(`<li class="walk via-stop">📍 경유역 ${esc(l.to)}</li>`);
+          ${l.passVias && l.passVias.length ? `<div class="sub via-pass">경유 ${esc(l.passVias.join(', '))} (갈아타지 않고 통과)</div>` : ''}</div></li>`);
+      if (p.vias.includes(l.to) && i + 1 < p.legs.length) steps.push(`<li class="walk via-stop">경유역 ${esc(l.to)}</li>`);
     });
     box.innerHTML = `
       <div class="route-sum">
