@@ -34,29 +34,54 @@
   </div>
   <nav class="favs" id="favs" hidden></nav>
 
-  <section class="route" id="route" hidden>
-    <div class="route-mini" id="routeMini"></div>
+
+  <div class="offline" id="offline" hidden>오프라인 상태입니다 — 노선도와 예상 시간표만 볼 수 있어요.</div>
+
+  <main class="layout">
+    <section class="map-pane">
+      <div class="view-tabs" id="viewTabs">
+        <button data-view="map">🗺 노선도</button>
+        <button data-view="line">노선별</button>
+        <button data-view="route">🧭 길찾기</button>
+      </div>
+      <div id="mapView" hidden>
+        <div class="netmap" id="netmap">
+          <div class="nm-controls">
+            <button id="nmIn" aria-label="확대">＋</button>
+            <button id="nmOut" aria-label="축소">－</button>
+            <button id="nmFit" aria-label="전체 보기">⤢</button>
+          </div>
+          <div class="nm-hint" id="nmHint">확대해서 역을 누르면 출발·경유·도착 · 노선을 누르면 노선 보기</div>
+          <div class="nm-pop" id="nmPop" hidden></div>
+          <div class="map-route-bar" id="mapRouteBar" hidden></div>
+        </div>
+      </div>
+      <div id="routeView" hidden>
+  <section class="route" id="route">
     <div class="route-head">
+      <button class="back" id="routeBack" aria-label="노선도로 돌아가기">← 노선도</button>
       <h2>🧭 길찾기</h2>
-      <button class="fold" id="routeFold" aria-label="길찾기 접기">접기 ▴</button>
-      <button class="close" id="routeClose" aria-label="길찾기 닫기">✕</button>
+      <button class="reset" id="routeReset">초기화</button>
     </div>
     <div class="route-inputs">
       <div class="route-stack">
         <div class="route-field">
           <span class="dot-from">출발</span>
-          <input id="routeFrom" type="search" placeholder="출발역" autocomplete="off" />
+          <input id="routeFrom" type="text" placeholder="출발역" autocomplete="off" />
+          <button class="clear" data-clear="from" aria-label="출발역 지우기" hidden>✕</button>
           <ul class="search-results" id="routeFromList" hidden></ul>
         </div>
         <div class="route-vias" id="routeVias"></div>
         <div class="route-field">
           <span class="dot-via">경유</span>
-          <input id="routeVia" type="search" placeholder="경유역 추가 (선택, 최대 3개)" autocomplete="off" />
+          <input id="routeVia" type="text" placeholder="경유역 추가 (선택, 최대 3개)" autocomplete="off" />
+          <button class="clear" data-clear="via" aria-label="경유역 입력 지우기" hidden>✕</button>
           <ul class="search-results" id="routeViaList" hidden></ul>
         </div>
         <div class="route-field">
           <span class="dot-to">도착</span>
-          <input id="routeTo" type="search" placeholder="도착역" autocomplete="off" />
+          <input id="routeTo" type="text" placeholder="도착역" autocomplete="off" />
+          <button class="clear" data-clear="to" aria-label="도착역 지우기" hidden>✕</button>
           <ul class="search-results" id="routeToList" hidden></ul>
         </div>
       </div>
@@ -80,26 +105,15 @@
         </select>
       </div>
     </div>
-    <div id="routeResult"></div>
   </section>
-  <div class="offline" id="offline" hidden>오프라인 상태입니다 — 노선도와 예상 시간표만 볼 수 있어요.</div>
-
-  <main class="layout">
-    <section class="map-pane">
-      <div class="view-tabs" id="viewTabs">
-        <button data-view="map">🗺 전체 노선도</button>
-        <button data-view="line">노선별 보기</button>
-      </div>
-      <div id="mapView" hidden>
-        <div class="netmap" id="netmap">
+        <div class="netmap route-map" id="routeMap">
           <div class="nm-controls">
-            <button id="nmIn" aria-label="확대">＋</button>
-            <button id="nmOut" aria-label="축소">－</button>
-            <button id="nmFit" aria-label="전체 보기">⤢</button>
+            <button id="rmIn" aria-label="확대">＋</button>
+            <button id="rmOut" aria-label="축소">－</button>
+            <button id="rmFit" aria-label="경로 전체 보기">⤢</button>
           </div>
-          <div class="nm-hint" id="nmHint">확대해서 역을 누르면 출발·경유·도착 · 노선을 누르면 노선 보기</div>
-          <div class="nm-pop" id="nmPop" hidden></div>
         </div>
+        <div id="routeResult"></div>
       </div>
       <div id="lineView">
       <div class="map-head">

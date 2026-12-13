@@ -231,7 +231,7 @@ body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; }
 
 /* ---------- 보기 전환 · 전체 노선도 ---------- */
 .view-tabs { display: flex; gap: 6px; margin-bottom: 10px; }
-.view-tabs button { border: 1px solid #334155; background: var(--card2); border-radius: 999px; padding: 7px 14px; cursor: pointer; font-weight: 700; color: var(--muted); }
+.view-tabs button { white-space: nowrap; border: 1px solid #334155; background: var(--card2); border-radius: 999px; padding: 7px 14px; cursor: pointer; font-weight: 700; color: var(--muted); }
 .view-tabs button.active { background: var(--text); color: #111; border-color: var(--text); }
 .netmap { position: relative; height: calc(100vh - 250px); min-height: 420px; border-radius: 12px; overflow: hidden; background: #0b1220; border: 1px solid #1e293b; touch-action: none; user-select: none; -webkit-user-select: none; }
 .netmap-svg { width: 100%; height: 100%; display: block; cursor: grab; }
@@ -304,6 +304,29 @@ body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; }
 .via-pass { color: #d8b4fe !important; }
 .route-steps li.via-stop { color: #d8b4fe; font-weight: 700; }
 
+/* ---------- 길찾기 화면 ---------- */
+#routeView .route { margin: 0 0 10px; padding: 12px; }
+#routeView .route-inputs { grid-template-columns: minmax(0, 1fr) 36px; }
+#routeView .route-stack, #routeView .route-field { min-width: 0; }
+#routeView .route-field input { width: 100%; }
+#routeView .swap { width: 34px; height: 34px; justify-self: end; }
+#routeView .route-opts .seg-btns button { white-space: nowrap; }
+#routeResult { margin-top: 10px; }
+#routeResult .route-sum { margin-top: 0; }
+#routeView .route-head { gap: 8px; }
+#routeView .route-head h2 { flex: 1; text-align: center; }
+.route-head .back, .route-head .reset { border: 1px solid #334155; background: var(--card2); border-radius: 8px; padding: 6px 10px; cursor: pointer; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.route-head .reset { color: #fca5a5; }
+.route-field .clear { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 28px; height: 28px; border-radius: 50%; border: none; background: #374151; color: #e5e7eb; cursor: pointer; font-size: 13px; }
+.route-field input { padding-right: 40px; }
+.route-map { height: 46vh; min-height: 300px; }
+.map-route-bar { position: absolute; left: 8px; right: 54px; bottom: 8px; z-index: 4; display: flex; align-items: center; gap: 8px; background: rgba(17, 24, 39, .97); border: 1px solid #334155; border-radius: 12px; padding: 8px 10px; box-shadow: 0 6px 18px rgba(0, 0, 0, .5); }
+.map-route-bar[hidden] { display: none; }
+.map-route-bar .rm-row { flex: 1; min-width: 0; }
+.map-route-bar .rm-btns button { padding: 6px 10px; font-size: 13px; }
+.map-route-bar .rm-btns .go { background: #2563eb; border-color: #2563eb; color: #fff; font-weight: 800; }
+#netmap:has(#mapRouteBar:not([hidden])) .nm-hint { display: none; }
+
 /* ---------- 모바일 ---------- */
 @media (max-width: 860px) {
   :root { --row: 60px; }
@@ -346,6 +369,13 @@ body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; }
   .route.floating .route-sum .big { font-size: 22px; }
   body.sheet-open .netmap { height: 40dvh; }
   .route-btn { padding: 5px 8px; font-size: 13px; }
+  .route-map { height: 38dvh; min-height: 240px; }
+  .view-tabs { gap: 4px; }
+  .view-tabs button { flex: 1; padding: 7px 6px; font-size: 14px; }
+  #routeView .route-opts { gap: 6px; }
+  #routeView .route-opts .seg-btns button { padding: 6px 8px; font-size: 13px; }
+  .map-route-bar { left: 6px; right: 6px; bottom: 6px; }
+  .map-route-bar .rm-row { font-size: 13px; }
   .car-box { height: 80px; }
   .car-box span { font-size: 9px; letter-spacing: -0.3px; }
 }
