@@ -128,6 +128,11 @@ input:focus, select:focus { outline: none; box-shadow: inset 0 0 0 2px var(--blu
 .dir-tabs { margin: 12px 0 6px; }
 .tabs { margin: 16px 0 12px; }
 
+/* 운행 종료 · 운행 전 안내 */
+.svc-note { display: flex; flex-direction: column; gap: 2px; background: var(--fill); border-radius: 14px; padding: 14px 16px; margin: 10px 0 4px; }
+.svc-note b { font-size: 16px; }
+.svc-note span { font-size: 14px; color: var(--muted); }
+
 /* 노선: 왼쪽 열차 라벨 · 가운데 선 · 오른쪽 역 이름 */
 .track-wrap { position: relative; }
 .track { position: absolute; left: 82px; width: 8px; border-radius: 4px; background: var(--line); top: calc(var(--row) / 2); }

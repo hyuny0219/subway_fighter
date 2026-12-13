@@ -49,6 +49,19 @@
     return dir > 0 ? seg.stations[seg.stations.length - 1] : seg.stations[0];
   }
 
+  // 운행 종료: 이 시각까지 종점에 닿지 못하는 열차는 출발시키지 않음 (다음날 01:00)
+  const SERVICE_END = 25 * 60;
+  /** 기점에서 마지막으로 출발하는 시각. op.last 는 막차가 노선 가운데쯤을 지나는 시각으로 본다 */
+  function lastDeparture(seg) {
+    const op = seg.op;
+    const trip = (seg.stations.length - 1) * op.perStation;
+    return Math.max(parseHM(op.first), Math.min(parseHM(op.last) - trip / 2, SERVICE_END - trip));
+  }
+  /** 첫차 시각(분): 이 노선의 가장 이른 기점 출발 */
+  function firstDeparture(line) {
+    return Math.min(...line.segments.map((s) => parseHM(s.op.first)));
+  }
+
   const depCache = new Map();
   /** 기점 출발 시각 목록 (dir: +1 하행 / -1 상행) */
   function departures(line, seg, dayType, dir) {
@@ -57,7 +70,7 @@
     const op = seg.op;
     // 상행은 반 배차만큼 엇갈리게 출발
     let t = parseHM(op.first) + (dir < 0 ? Math.min(3, headwayAt(op, dayType, parseHM(op.first)) / 2) : 0);
-    const last = parseHM(op.last);
+    const last = lastDeparture(seg);
     const list = [];
     while (t <= last) {
       list.push(t);
@@ -131,6 +144,6 @@
   }
 
   const root = typeof window !== 'undefined' ? window : globalThis;
-  root.Schedule = { DAY_TYPES, destName, parseHM, fmt, nowKST, headwayAt, departures, stationTimes, simulateTrains, simulateArrivals };
+  root.Schedule = { SERVICE_END, lastDeparture, firstDeparture, DAY_TYPES, destName, parseHM, fmt, nowKST, headwayAt, departures, stationTimes, simulateTrains, simulateArrivals };
   if (typeof module !== 'undefined') module.exports = root.Schedule;
 })();

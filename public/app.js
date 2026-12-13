@@ -179,6 +179,16 @@
     const line = lineById[state.lineId];
     const { trains } = currentTrains();
     const dir = state.viewDir;
+    // 운행하는 열차가 없으면 운행 종료/운행 전 안내
+    const note = $('svcNote');
+    if (!trains.length) {
+      const { min } = SD.nowKST();
+      const first = SD.fmt(SD.firstDeparture(line));
+      note.innerHTML = min >= SD.firstDeparture(line) + 60
+        ? `<b>오늘 운행이 끝났어요</b><span>첫차는 ${first}부터 다녀요</span>`
+        : `<b>아직 운행 전이에요</b><span>첫차는 ${first}부터 다녀요</span>`;
+      note.hidden = false;
+    } else note.hidden = true;
 
     const seen = new Set();
     lastTrains.clear();
