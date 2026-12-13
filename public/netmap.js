@@ -1,7 +1,7 @@
 /*
  * 전체 노선도 — 공식 노선도 스타일 (가로·세로·45도 직선)
  *  배치(schematic.js)는 tools/build-schematic.js 로 미리 계산하고, 여기서는 그리기만 한다.
- *  - 모든 선분을 0/45/90도로 그림 (배치에 남은 작은 기울기는 짧은 꺾임으로 흡수)
+ *  - 직선만: 역과 꺾임점을 잇는 곧은 선분 (꺾임점은 배치 단계에서 0/45/90도가 되도록 계산)
  *  - 여러 노선이 같은 구간을 지나면 나란히 그림
  *  - 지도 전체를 확대·축소 (선 굵기·글자도 함께), 드래그·핀치 이동, 두 번 탭 확대
  *  - 역 클릭 → onStation(name, clientX, clientY), 노선 클릭 → onLine(lineId)
@@ -21,25 +21,6 @@
   const GAP = 0.19; // 나란히 달리는 노선 간격
   const FONT = 0.34;
 
-  const OCT = [...Array(8)].map((_, i) => [Math.cos((i * Math.PI) / 4), Math.sin((i * Math.PI) / 4)]);
-
-  /** A→B 를 0/45/90도 선분만으로: 가까운 두 방향으로 나누고, 짧은 꺾임은 가운데에 */
-  function octi(A, B) {
-    const dx = B[0] - A[0];
-    const dy = B[1] - A[1];
-    const ang = Math.atan2(dy, dx);
-    const k = Math.round(ang / (Math.PI / 4));
-    const s = OCT[((k % 8) + 8) % 8];
-    const k2 = ang - k * (Math.PI / 4) >= 0 ? k + 1 : k - 1;
-    const t = OCT[((k2 % 8) + 8) % 8];
-    const det = s[0] * t[1] - s[1] * t[0];
-    const a = (dx * t[1] - dy * t[0]) / det;
-    const b = (s[0] * dy - s[1] * dx) / det;
-    if (Math.abs(b) < 0.02) return [A, B];
-    const p1 = [A[0] + (s[0] * a) / 2, A[1] + (s[1] * a) / 2];
-    const p2 = [p1[0] + t[0] * b, p1[1] + t[1] * b];
-    return [A, p1, p2, B];
-  }
   /** 꺾인 선을 옆으로 off 만큼 평행 이동 (모서리는 마이터) */
   function offset(pts, off) {
     if (!off) return pts;
@@ -117,6 +98,8 @@
     let pos = {};
     let stations = [];
     let segs = [];
+    let edgeInfo = new Map();
+    let piece = () => null;
     let view = { x: 0, y: 0, w: 20, h: 20 };
     const pxPerUnit = () => container.clientWidth / view.w;
 
@@ -131,14 +114,18 @@
       gLines.textContent = '';
       segs = [];
       // 구간별: 나란히 놓을 노선 순서와 기본 모양(0/45/90도 선분)
-      const edgeInfo = new Map();
-      for (const [a, b, lines] of S.edges) {
+      edgeInfo = new Map();
+      for (const [a, b, lines, bends] of S.edges) {
         if (!pos[a] || !pos[b]) continue;
         const ls = [...lines].sort((x, y) => lineOrder[x] - lineOrder[y]);
-        edgeInfo.set(`${a}\u0000${b}`, { a, b, ls, base: octi(pos[a], pos[b]) });
-        ls.forEach((id) => segs.push({ line: lineById[id], a: pos[a], b: pos[b] }));
+        // 직선만: 역 → (꺾임점) → 역
+        const base = [pos[a], ...(bends || []), pos[b]];
+        edgeInfo.set(`${a}\u0000${b}`, { a, b, ls, base });
+        ls.forEach((id) => {
+          for (let i = 0; i + 1 < base.length; i++) segs.push({ line: lineById[id], a: base[i], b: base[i + 1] });
+        });
       }
-      const piece = (a, b, lineId) => {
+      piece = (a, b, lineId) => {
         let e = edgeInfo.get(`${a}\u0000${b}`);
         let rev = false;
         if (!e) {
@@ -146,7 +133,7 @@
           rev = true;
         }
         if (!e) return null;
-        const i = e.ls.indexOf(lineId);
+        const i = lineId ? e.ls.indexOf(lineId) : (e.ls.length - 1) / 2;
         const pts = offset(e.base, (i - (e.ls.length - 1) / 2) * GAP);
         return rev ? pts.slice().reverse() : pts;
       };
@@ -366,9 +353,8 @@
         const parts = [];
         for (let k = l.fromIdx; k !== l.toIdx; k += l.dir) {
           if (k < 0 || k + l.dir < 0 || k + l.dir >= l.seg.stations.length) break;
-          const A = pos[l.seg.stations[k]];
-          const B = pos[l.seg.stations[k + l.dir]];
-          if (A && B) parts.push(pathD(octi(A, B)));
+          const pc = piece(l.seg.stations[k], l.seg.stations[k + l.dir], null);
+          if (pc) parts.push(pathD(pc));
         }
         if (!parts.length) continue;
         const d = parts.join('');

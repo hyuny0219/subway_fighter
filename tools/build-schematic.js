@@ -1,12 +1,16 @@
 /*
  * 공식 노선도 스타일(직선·45도) 배치 만들기 → public/schematic.js
  *
- *  1) 실제 위치(coords.js)에서 시작
- *  2) 반복 계산: 역 간격 고르게(스프링) + 겹치지 않게(반발) + 선 방향을 0/45/90도로(스냅)
- *     + 직선 구간은 곧게(굽힘 억제) + 실제 위치에서 너무 벗어나지 않게(약한 고정)
- *  3) 역 이름 자리: 선·역·다른 이름과 덜 겹치는 8방향 중 하나
+ *  공식 노선도처럼 "주요 역(환승역·종점·분기역) 사이는 곧은 선(꺾임은 최대 한 번)" 으로 그린다.
+ *   1) 주요 역만 남긴 작은 그래프를 실제 위치에서 시작해 배치
+ *      - 역 간격: 도심은 넓게, 외곽은 좁게 (주요 역 사이의 역 수만큼 길게)
+ *      - 사각형 틀 안으로 모으고, 방향은 가로·세로·45도로 (가로·세로 우선)
+ *      - 겹치지 않게 반발, 같은 노선은 곧게
+ *   2) 주요 역 사이는 곧은 선 하나, 0/45/90도가 아니면 꺾임 한 번 (가로·세로 + 45도)
+ *   3) 그 사이 역들은 선 위에 같은 간격으로
+ *   4) 역 이름은 선·역·다른 이름과 덜 겹치는 8방향 중 하나
  *
- *  실행: node tools/build-schematic.js   (도시별로 수 초)
+ *  실행: node tools/build-schematic.js
  */
 const fs = require('fs');
 const path = require('path');
@@ -16,407 +20,545 @@ require('../public/coords.js');
 const COORDS = window.SUBWAY_COORDS;
 
 const OCT = [...Array(8)].map((_, i) => [Math.cos((i * Math.PI) / 4), Math.sin((i * Math.PI) / 4)]);
-const snapDir = (dx, dy) => {
-  // 가로·세로 우선: 대각선에 아주 가까울 때(±13°)만 45도
+const RAD45 = Math.PI / 4;
+/** 가장 가까운 0/45/90도 (가로·세로 우선: 대각선은 ±13° 안일 때만) */
+function snapDir(dx, dy) {
   const a = Math.atan2(dy, dx);
-  let k = ((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8;
-  if (k % 2 === 1 && Math.abs(a - Math.round(a / (Math.PI / 4)) * (Math.PI / 4)) > (13 * Math.PI) / 180) {
-    k = ((Math.round(a / (Math.PI / 2)) * 2) % 8 + 8) % 8;
-  }
+  let k = ((Math.round(a / RAD45) % 8) + 8) % 8;
+  if (k % 2 === 1 && Math.abs(a - Math.round(a / RAD45) * RAD45) > (13 * Math.PI) / 180) k = ((Math.round(a / (Math.PI / 2)) * 2) % 8 + 8) % 8;
   return OCT[k];
+}
+const devDeg = (dx, dy) => {
+  const a = Math.atan2(dy, dx);
+  return (Math.abs(a - Math.round(a / RAD45) * RAD45) * 180) / Math.PI;
 };
 
-function layoutCity(city, opts) {
-  const o = Object.assign({ iters: 3000 }, opts);
-  // 노드: 역 이름 (환승역은 한 점)
-  const idx = new Map();
-  const nodes = [];
+function layoutCity(city, o) {
+  /* ---------- 역 그래프 ---------- */
+  const linesAt = new Map();
+  const nbs = new Map();
+  const ends = new Set();
+  for (const l of city.lines)
+    for (const s of l.segments) {
+      const st = s.stations;
+      if (!s.loop) {
+        ends.add(st[0]);
+        ends.add(st[st.length - 1]);
+      }
+      st.forEach((n, i) => {
+        if (!linesAt.has(n)) linesAt.set(n, new Set());
+        linesAt.get(n).add(l.id);
+        if (!nbs.has(n)) nbs.set(n, new Set());
+        if (i > 0 && st[i - 1] !== n) nbs.get(n).add(st[i - 1]);
+        if (i + 1 < st.length && st[i + 1] !== n) nbs.get(n).add(st[i + 1]);
+      });
+    }
+  const forcedKeys = new Set();
+  const isKey = (n) => linesAt.get(n).size > 1 || nbs.get(n).size !== 2 || ends.has(n) || forcedKeys.has(n);
+
+  /* ---------- 주요 역 사이 구간(체인) ---------- */
+  // 같은 두 주요 역을 서로 다른 역들로 잇는 구간이 둘 이상이면(예: 도곡~수서 3호선/수인분당선)
+  // 겹치지 않도록 한쪽의 가운데 역도 주요 역으로 삼아 따로 배치한다
+  let chainMap;
+  for (let pass = 0; pass < 5; pass++) {
+    chainMap = new Map();
+    for (const l of city.lines)
+      for (const s of l.segments) {
+        const st = s.stations;
+        let start = 0;
+        for (let i = 1; i < st.length; i++) {
+          if (!isKey(st[i]) && i < st.length - 1) continue;
+          const a = st[start];
+          const b = st[i];
+          const mids = st.slice(start + 1, i);
+          const fwd = `${a}|${mids.join(',')}|${b}`;
+          const rev = `${b}|${[...mids].reverse().join(',')}|${a}`;
+          const isRev = chainMap.has(rev);
+          const key = isRev ? rev : fwd;
+          if (!chainMap.has(key)) chainMap.set(key, { a, b, mids, lines: [] });
+          const c = chainMap.get(key);
+          if (!c.lines.includes(l.id)) c.lines.push(l.id);
+          start = i;
+        }
+      }
+
+    const byPair = new Map();
+    for (const c of chainMap.values()) {
+      const k = [c.a, c.b].sort().join('|');
+      if (!byPair.has(k)) byPair.set(k, []);
+      byPair.get(k).push(c);
+    }
+    let added = 0;
+    for (const group of byPair.values())
+      for (const c of group.sort((x, y) => x.mids.length - y.mids.length).slice(1)) {
+        if (!c.mids.length) continue;
+        forcedKeys.add(c.mids[Math.floor(c.mids.length / 2)]);
+        added++;
+      }
+    if (!added) break;
+  }
+  const chains = [...chainMap.values()].filter((c) => c.a !== c.b || c.mids.length);
+
+  /* ---------- 주요 역 배치: 격자 위 탐색 (실제 위치는 시작점으로만) ---------- */
+  // 목표: 노선끼리 겹치거나 교차하지 않고(환승역 제외), 주요 역 사이는 곧게(꺾임 최대 1번), 같은 노선은 곧게
   const geo = (name) => {
     const pts = [];
     for (const l of city.lines) if (COORDS[`${l.id}|${name}`]) pts.push(COORDS[`${l.id}|${name}`]);
     return [pts.reduce((a, p) => a + p[0], 0) / pts.length, pts.reduce((a, p) => a + p[1], 0) / pts.length];
   };
-  const node = (name) => {
-    if (!idx.has(name)) {
-      idx.set(name, nodes.length);
-      nodes.push({ name, lines: new Set(), nb: new Set() });
+  const keyNames = [...new Set(chains.flatMap((c) => [c.a, c.b]))];
+  const idx = new Map(keyNames.map((n, i) => [n, i]));
+  const lat0 = geo(keyNames[0])[0];
+  const kx = 111.32 * Math.cos((lat0 * Math.PI) / 180);
+  const K = keyNames.map((name) => {
+    const g = geo(name);
+    return { name, gx: g[1] * kx, gy: -g[0] * 110.57 };
+  });
+  for (const c of chains) {
+    c.ia = idx.get(c.a);
+    c.ib = idx.get(c.b);
+    const steps = c.mids.length + 1;
+    const sp = steps > 10 ? o.longSpacing : 1; // 긴 외곽 구간은 촘촘히
+    c.T = Math.max(1, steps * sp);
+    c.minLen = Math.max(1, steps * o.minSpacing);
+    c.flip = 0;
+  }
+  // 처음 배치: 실제 위치를 격자에 (구간 길이가 목표와 비슷해지는 배율)
+  const ratios = chains
+    .filter((c) => c.ia !== c.ib)
+    .map((c) => c.T / (Math.hypot(K[c.ia].gx - K[c.ib].gx, K[c.ia].gy - K[c.ib].gy) || 1))
+    .sort((a, b) => a - b);
+  const sc = ratios[Math.floor(ratios.length * 0.5)] * o.startScale;
+  const used = new Set();
+  const cell = (x, y) => `${x},${y}`;
+  for (const n of K) {
+    let x = Math.round(n.gx * sc);
+    let y = Math.round(n.gy * sc);
+    // 빈 칸 찾기
+    for (let r = 0; used.has(cell(x, y)); r++) {
+      let found = false;
+      for (let dx = -r; dx <= r && !found; dx++)
+        for (let dy = -r; dy <= r && !found; dy++)
+          if (!used.has(cell(x + dx, y + dy))) {
+            x += dx;
+            y += dy;
+            found = true;
+          }
     }
-    return idx.get(name);
-  };
-  const edgeMap = new Map();
-  for (const l of city.lines)
-    for (const s of l.segments)
-      for (let i = 0; i < s.stations.length; i++) {
-        const a = node(s.stations[i]);
-        nodes[a].lines.add(l.id);
-        if (i + 1 < s.stations.length) {
-          const b = node(s.stations[i + 1]);
-          if (a === b) continue;
-          nodes[a].nb.add(b);
-          nodes[b].nb.add(a);
-          const k = a < b ? `${a}-${b}` : `${b}-${a}`;
-          if (!edgeMap.has(k)) edgeMap.set(k, { a: Math.min(a, b), b: Math.max(a, b), lines: [] });
-          if (!edgeMap.get(k).lines.includes(l.id)) edgeMap.get(k).lines.push(l.id);
-        }
-      }
-  const edges = [...edgeMap.values()];
-  // 노선 흐름: 각 구간의 방향을 앞뒤 역까지 본 방향으로 (같은 노선은 한 방향으로 곧게)
+    n.x = x;
+    n.y = y;
+    used.add(cell(x, y));
+  }
+
+  const nodeChains = K.map(() => []);
+  chains.forEach((c, ci) => {
+    nodeChains[c.ia].push(ci);
+    if (c.ib !== c.ia) nodeChains[c.ib].push(ci);
+  });
+  // 같은 노선에서 주요 역을 사이에 두고 이어지는 두 구간 (곧게 이어지면 좋음)
+  const chainIdOf = new Map(chains.map((c, i) => [`${c.a}|${c.mids.join(',')}|${c.b}`, i]));
+  const findChain = (a, mids, b) => chainIdOf.get(`${a}|${mids.join(',')}|${b}`) ?? chainIdOf.get(`${b}|${[...mids].reverse().join(',')}|${a}`);
+  const turns = []; // { node, c1, c2 }
   for (const l of city.lines)
     for (const s of l.segments) {
-      const ids = s.stations.map((n) => idx.get(n));
-      for (let i = 0; i + 1 < ids.length; i++) {
-        const a = ids[i];
-        const b = ids[i + 1];
-        if (a === b) continue;
-        const e = edgeMap.get(a < b ? `${a}-${b}` : `${b}-${a}`);
-        if (e.flow) continue;
-        const p0 = ids[Math.max(0, i - 2)];
-        const p1 = ids[Math.min(ids.length - 1, i + 3)];
-        // e.a→e.b 방향 기준으로 저장
-        e.flow = a === e.a ? [p0, p1] : [p1, p0];
+      const st = s.stations;
+      const seq = [];
+      let start = 0;
+      for (let i = 1; i < st.length; i++) {
+        if (!isKey(st[i]) && i < st.length - 1) continue;
+        const ci = findChain(st[start], st.slice(start + 1, i), st[i]);
+        if (ci !== undefined) seq.push({ ci, at: st[i] });
+        start = i;
       }
+      for (let i = 0; i + 1 < seq.length; i++) turns.push({ node: idx.get(seq[i].at), c1: seq[i].ci, c2: seq[i + 1].ci });
+      if (s.loop && seq.length > 1) turns.push({ node: idx.get(st[0]), c1: seq[seq.length - 1].ci, c2: seq[0].ci });
     }
+  const nodeTurns = K.map(() => []);
+  turns.forEach((t, ti) => {
+    nodeTurns[t.node].push(ti);
+    for (const ci of [t.c1, t.c2]) for (const v of [chains[ci].ia, chains[ci].ib]) if (v !== t.node) nodeTurns[v].push(ti);
+  });
 
-  // 초기 위치: 실제 좌표(km) → 중간 역간 거리가 1 이 되게
-  const lat0 = nodes.reduce((a, n) => a + geo(n.name)[0], 0) / nodes.length;
-  const kx = 111.32 * Math.cos((lat0 * Math.PI) / 180);
-  for (const n of nodes) {
-    const g = geo(n.name);
-    n.x = g[1] * kx;
-    n.y = -g[0] * 110.57;
-  }
-  const lens = edges.map((e) => Math.hypot(nodes[e.a].x - nodes[e.b].x, nodes[e.a].y - nodes[e.b].y)).sort((a, b) => a - b);
-  const med = lens[Math.floor(lens.length / 2)];
-  for (const n of nodes) {
-    n.x /= med;
-    n.y /= med;
-    n.ax = n.x; // 고정점 (실제 위치)
-    n.ay = n.y;
-  }
-  // 도심은 넓게, 외곽은 좁게: 중심(수도권은 시청)에서의 실제 거리로 목표 역간 길이를 정함
-  const cName = opts.center && idx.has(opts.center) ? opts.center : null;
-  const cx0 = cName ? nodes[idx.get(cName)].x : nodes.reduce((a, n) => a + n.x, 0) / nodes.length;
-  const cy0 = cName ? nodes[idx.get(cName)].y : nodes.reduce((a, n) => a + n.y, 0) / nodes.length;
-  const kmPerUnit = med;
-  for (const e of edges) {
-    const A = nodes[e.a];
-    const B = nodes[e.b];
-    const dkm = (Math.hypot((A.x + B.x) / 2 - cx0, (A.y + B.y) / 2 - cy0) * kmPerUnit);
-    const r = opts.coreKm || 6;
-    const Lc = opts.coreL || 1.3;
-    e.L = dkm < r ? Lc : Math.max(0.62, Lc - ((dkm - r) / (opts.fadeKm || 22)) * (Lc - 0.62));
-    // 도심 한가운데(innerKm 안)는 더 넓게
-    if (opts.innerKm && dkm < opts.innerKm) e.L = opts.innerL || Lc * 1.35;
-  }
-
-  // 같은 노선에서 이어지는 두 이웃 (곧게 펴기용)
-  const chains = [];
-  for (const l of city.lines)
-    for (const s of l.segments)
-      for (let i = 1; i + 1 < s.stations.length; i++) {
-        const a = idx.get(s.stations[i - 1]);
-        const b = idx.get(s.stations[i]);
-        const c = idx.get(s.stations[i + 1]);
-        if (a !== b && b !== c && a !== c) chains.push([a, b, c]);
-      }
-
-  const N = nodes.length;
-  // 사각형 틀: 처음 모양의 넓이를 줄이며 가로세로 비율(aspect)의 틀 안으로 모음
-  const aspect = o.aspect || 1.3;
-  let box0 = null;
-  let boxT = null;
-  let box = null;
-  const clampBox = () => {
-    if (!box) return;
-    for (const n of nodes) {
-      n.x = Math.min(box.x1, Math.max(box.x0, n.x));
-      n.y = Math.min(box.y1, Math.max(box.y0, n.y));
+  // 구간 모양: A→B 가 0/45/90도면 직선, 아니면 꺾임 한 번 (flip 으로 어느 쪽을 먼저 갈지)
+  const shape = (c) => {
+    const A = K[c.ia];
+    const B = K[c.ib];
+    const dx = B.x - A.x;
+    const dy = B.y - A.y;
+    if (dx === 0 || dy === 0 || Math.abs(dx) === Math.abs(dy)) return [[A.x, A.y], [B.x, B.y]];
+    // 가로/세로 성분과 대각선 성분으로 분해 (정수 격자 그대로)
+    const ax = Math.abs(dx);
+    const ay = Math.abs(dy);
+    const m = Math.min(ax, ay);
+    const diag = [Math.sign(dx) * m, Math.sign(dy) * m];
+    const straight = ax > ay ? [dx - diag[0], 0] : [0, dy - diag[1]];
+    const longFirst = Math.hypot(...straight) >= Math.hypot(...diag) * Math.SQRT2 ? straight : diag;
+    if (c.flip === 2 && (Math.abs(straight[0]) + Math.abs(straight[1])) % 2 === 0) {
+      // Z 모양: 직선 절반 → 대각선 → 직선 절반 (꺾임 두 번)
+      const h = [straight[0] / 2, straight[1] / 2];
+      const p1 = [A.x + h[0], A.y + h[1]];
+      const p2 = [p1[0] + diag[0], p1[1] + diag[1]];
+      return [[A.x, A.y], p1, p2, [B.x, B.y]];
     }
+    const firstV = c.flip === 1 ? (longFirst === straight ? diag : straight) : longFirst;
+    return [[A.x, A.y], [A.x + firstV[0], A.y + firstV[1]], [B.x, B.y]];
   };
-  const fx = new Float64Array(N);
-  const fy = new Float64Array(N);
-  for (let it = 0; it < o.iters; it++) {
-    const t = it / o.iters;
-    if (t >= 0.2 && !box0) {
-      const xs = nodes.map((n) => n.x);
-      const ys = nodes.map((n) => n.y);
-      box0 = { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
-      // 중심부(가장 붐비는 곳)는 그대로 두고 외곽을 접어 넣을 만큼의 넓이
-      const area = edges.reduce((a, e) => a + e.L * e.L, 0) * (o.density || 1.15);
-      const W = Math.sqrt(area * aspect);
-      const H = W / aspect;
-      const cx = cName ? nodes[idx.get(cName)].x : (box0.x0 + box0.x1) / 2;
-      const cy = cName ? nodes[idx.get(cName)].y : (box0.y0 + box0.y1) / 2;
-      boxT = { x0: cx - W / 2, x1: cx + W / 2, y0: cy - H / 2, y1: cy + H / 2 };
-    }
-    if (box0) {
-      const u = Math.min(1, (t - 0.2) / 0.4);
-      const L = (a, b) => a + (b - a) * u;
-      box = { x0: L(Math.min(box0.x0, boxT.x0), boxT.x0), x1: L(Math.max(box0.x1, boxT.x1), boxT.x1), y0: L(Math.min(box0.y0, boxT.y0), boxT.y0), y1: L(Math.max(box0.y1, boxT.y1), boxT.y1) };
-    }
-    const step = 0.35 * (1 - t) + 0.04;
-    const snapW = t < 0.2 ? 0 : Math.min(1, (t - 0.2) / 0.35); // 뒤로 갈수록 45도 스냅을 강하게
-    const anchorW = 0.01 * Math.max(0, 1 - t * 3);
-    fx.fill(0);
-    fy.fill(0);
+  const plen = (p) => {
+    let s = 0;
+    for (let i = 0; i + 1 < p.length; i++) s += Math.hypot(p[i + 1][0] - p[i][0], p[i + 1][1] - p[i][1]);
+    return s;
+  };
+  const shapes = chains.map(shape);
+  const bbox = (p) => [Math.min(...p.map((q) => q[0])), Math.min(...p.map((q) => q[1])), Math.max(...p.map((q) => q[0])), Math.max(...p.map((q) => q[1]))];
+  const boxes = shapes.map(bbox);
 
-    // 1) 스프링 + 45도 스냅 (방향은 노선 흐름 기준)
-    for (const e of edges) {
-      const A = nodes[e.a];
-      const B = nodes[e.b];
-      const dx = B.x - A.x;
-      const dy = B.y - A.y;
-      const len = Math.hypot(dx, dy) || 1e-6;
-      const ux = dx / len;
-      const uy = dy / len;
-      let fdx = dx;
-      let fdy = dy;
-      if (e.flow) {
-        const F0 = nodes[e.flow[0]];
-        const F1 = nodes[e.flow[1]];
-        // 도심(긴 목표 길이)은 구간 자체 방향, 외곽은 노선 흐름을 따름
-        const fw = e.L > 2 ? (o.coreFlow ?? 0.35) : 0.6;
-        const fl = Math.hypot(F1.x - F0.x, F1.y - F0.y) || 1;
-        fdx = ((F1.x - F0.x) / fl) * fw + (dx / len) * (1 - fw);
-        fdy = ((F1.y - F0.y) / fl) * fw + (dy / len) * (1 - fw);
+  // 선분 관계: 교차(1) / 겹침(2) / 무관(0). 공유하는 끝점(환승역)에서 만나는 건 괜찮음
+  const orient = (a, b, c) => Math.sign((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]));
+  const onSeg = (a, b, p) => Math.min(a[0], b[0]) <= p[0] && p[0] <= Math.max(a[0], b[0]) && Math.min(a[1], b[1]) <= p[1] && p[1] <= Math.max(a[1], b[1]);
+  const same = (p, q) => Math.abs(p[0] - q[0]) < 1e-9 && Math.abs(p[1] - q[1]) < 1e-9;
+  function segRel(p1, p2, p3, p4) {
+    const o1 = orient(p1, p2, p3);
+    const o2 = orient(p1, p2, p4);
+    const o3 = orient(p3, p4, p1);
+    const o4 = orient(p3, p4, p2);
+    if (o1 === 0 && o2 === 0) {
+      // 같은 직선 위: 겹치는 길이가 있으면 겹침
+      const ux = p2[0] - p1[0];
+      const uy = p2[1] - p1[1];
+      const L2 = ux * ux + uy * uy || 1;
+      const t3 = ((p3[0] - p1[0]) * ux + (p3[1] - p1[1]) * uy) / L2;
+      const t4 = ((p4[0] - p1[0]) * ux + (p4[1] - p1[1]) * uy) / L2;
+      const lo = Math.max(0, Math.min(t3, t4));
+      const hi = Math.min(1, Math.max(t3, t4));
+      return hi - lo > 1e-6 ? 2 : 0;
+    }
+    const shared = same(p1, p3) || same(p1, p4) || same(p2, p3) || same(p2, p4);
+    if (shared) return 0;
+    if (o1 !== o2 && o3 !== o4) return 1;
+    // 한쪽 끝이 다른 선분 위에 닿음 (T자) → 겹침으로 침
+    if ((o1 === 0 && onSeg(p1, p2, p3)) || (o2 === 0 && onSeg(p1, p2, p4)) || (o3 === 0 && onSeg(p3, p4, p1)) || (o4 === 0 && onSeg(p3, p4, p2))) return 2;
+    return 0;
+  }
+  const W = o.weights;
+  function pairCost(ci, cj) {
+    const bi = boxes[ci];
+    const bj = boxes[cj];
+    if (bi[2] < bj[0] || bj[2] < bi[0] || bi[3] < bj[1] || bj[3] < bi[1]) return 0;
+    const P = shapes[ci];
+    const Q = shapes[cj];
+    let cost = 0;
+    for (let i = 0; i + 1 < P.length; i++)
+      for (let j = 0; j + 1 < Q.length; j++) {
+        const r = segRel(P[i], P[i + 1], Q[j], Q[j + 1]);
+        if (r === 1) cost += W.cross;
+        else if (r === 2) cost += W.overlap;
       }
-      const [sx, sy] = snapDir(fdx, fdy);
-      const tx = ux * (1 - snapW) + sx * snapW;
-      const ty = uy * (1 - snapW) + sy * snapW;
-      const tl = Math.hypot(tx, ty) || 1;
-      const L = e.L;
-      const cx = A.x + (tx / tl) * L - B.x;
-      const cy = A.y + (ty / tl) * L - B.y;
-      fx[e.b] += cx * 0.5;
-      fy[e.b] += cy * 0.5;
-      fx[e.a] -= cx * 0.5;
-      fy[e.a] -= cy * 0.5;
+    return cost;
+  }
+  // 상관없는 주요 역 위를 지나가거나 너무 가까우면
+  function nodeOnChain(ni, ci) {
+    const c = chains[ci];
+    if (c.ia === ni || c.ib === ni) return 0;
+    const b = boxes[ci];
+    const n = K[ni];
+    if (n.x < b[0] - 1 || n.x > b[2] + 1 || n.y < b[1] - 1 || n.y > b[3] + 1) return 0;
+    const P = shapes[ci];
+    let best = Infinity;
+    for (let i = 0; i + 1 < P.length; i++) {
+      const [ax, ay] = P[i];
+      const [bx, by] = P[i + 1];
+      const vx = bx - ax;
+      const vy = by - ay;
+      const t = Math.max(0, Math.min(1, ((n.x - ax) * vx + (n.y - ay) * vy) / (vx * vx + vy * vy || 1)));
+      best = Math.min(best, Math.hypot(n.x - (ax + t * vx), n.y - (ay + t * vy)));
     }
-    // 2) 곧게: 가운데 역을 양옆의 중점 쪽으로
-    for (const [a, b, c] of chains) {
-      const mx = (nodes[a].x + nodes[c].x) / 2;
-      const my = (nodes[a].y + nodes[c].y) / 2;
-      const sw = 0.1 + 0.3 * snapW; // 후반에 더 곧게
-      fx[b] += (mx - nodes[b].x) * sw;
-      fy[b] += (my - nodes[b].y) * sw;
+    return best < 0.5 ? W.nodeOnLine : best < 0.99 ? W.nodeNear : 0;
+  }
+  function selfCost(ci) {
+    const c = chains[ci];
+    const P = shapes[ci];
+    const len = plen(P);
+    let cost = ((len - c.T) / c.T) ** 2 * W.len;
+    if (len < c.minLen) cost += (c.minLen - len) * W.short;
+    if (P.length > 2) cost += W.bend * (P.length - 2);
+    return cost;
+  }
+  // 같은 노선이 주요 역에서 꺾이는 정도 (곧게 지나가면 0)
+  const dirAt = (ci, ni) => {
+    const P = shapes[ci];
+    const atStart = chains[ci].ia === ni;
+    const p = atStart ? P[0] : P[P.length - 1];
+    const q = atStart ? P[1] : P[P.length - 2];
+    return [q[0] - p[0], q[1] - p[1]];
+  };
+  function turnCost(ti) {
+    const t = turns[ti];
+    const a = dirAt(t.c1, t.node);
+    const b = dirAt(t.c2, t.node);
+    const cos = (a[0] * b[0] + a[1] * b[1]) / ((Math.hypot(...a) || 1) * (Math.hypot(...b) || 1));
+    // cos=-1 곧게(0), 135°(-0.7) 약간, 90°(0) 크게, 45°·겹침(>0.5) 매우 크게
+    if (cos < -0.99) return 0;
+    if (cos < -0.6) return W.turn45;
+    if (cos < 0.1) return W.turn90;
+    return W.turnSharp;
+  }
+  function nodePairCost(i, j) {
+    const d = Math.hypot(K[i].x - K[j].x, K[i].y - K[j].y);
+    return d < 0.5 ? 1e6 : d < 1.5 ? W.nodeClose : 0;
+  }
+  // 노드 i 와 관련된 비용 (이동 전후 비교용)
+  function localCost(i) {
+    let cost = 0;
+    const mine = new Set(nodeChains[i]);
+    for (const ci of mine) {
+      cost += selfCost(ci);
+      for (let cj = 0; cj < chains.length; cj++) if (cj !== ci && !(mine.has(cj) && cj < ci)) cost += pairCost(ci, cj);
+      for (let ni = 0; ni < K.length; ni++) cost += nodeOnChain(ni, ci);
     }
-    // 3) 반발: 가까운 역끼리 (격자 버킷)
-    const R = 0.9;
-    const grid = new Map();
-    const key = (x, y) => `${Math.floor(x / R)},${Math.floor(y / R)}`;
-    nodes.forEach((n, i) => {
-      const k = key(n.x, n.y);
-      if (!grid.has(k)) grid.set(k, []);
-      grid.get(k).push(i);
+    for (let cj = 0; cj < chains.length; cj++) if (!mine.has(cj)) cost += nodeOnChain(i, cj);
+    for (let j = 0; j < K.length; j++) if (j !== i) cost += nodePairCost(i, j);
+    for (const ti of new Set(nodeTurns[i])) cost += turnCost(ti);
+    return cost;
+  }
+  function refresh(i) {
+    for (const ci of nodeChains[i]) {
+      shapes[ci] = shape(chains[ci]);
+      boxes[ci] = bbox(shapes[ci]);
+    }
+  }
+  function totalCost() {
+    let cost = 0;
+    for (let ci = 0; ci < chains.length; ci++) {
+      cost += selfCost(ci);
+      for (let cj = ci + 1; cj < chains.length; cj++) cost += pairCost(ci, cj);
+      for (let ni = 0; ni < K.length; ni++) cost += nodeOnChain(ni, ci);
+    }
+    for (let ti = 0; ti < turns.length; ti++) cost += turnCost(ti);
+    return cost;
+  }
+
+  function breakdown() {
+    const b = { self: 0, cross: 0, overlap: 0, nodeLine: 0, turn: 0 };
+    for (let ci = 0; ci < chains.length; ci++) {
+      b.self += selfCost(ci);
+      for (let cj = ci + 1; cj < chains.length; cj++) {
+        const v = pairCost(ci, cj);
+        if (v >= W.overlap) b.overlap += v;
+        else b.cross += v;
+      }
+      for (let ni = 0; ni < K.length; ni++) b.nodeLine += nodeOnChain(ni, ci);
+    }
+    for (let ti = 0; ti < turns.length; ti++) b.turn += turnCost(ti);
+    for (const k in b) b[k] = Math.round(b[k]);
+    return JSON.stringify(b);
+  }
+  // 담금질 탐색: 역을 무작위 근처 칸으로 옮겨 보고, 나아지면 채택 (초반엔 조금 나빠져도 가끔 채택해 갇히지 않게)
+  // 끝에는 지금까지 가장 좋았던 배치로 되돌린 뒤 한 칸씩 다듬기
+  const order = K.map((_, i) => i);
+  let rng = o.seed || 12345;
+  const rand = () => ((rng = (rng * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+  const snapshot = () => ({ xy: K.map((n) => [n.x, n.y]), flip: chains.map((c) => c.flip) });
+  const restore = (sn) => {
+    K.forEach((n, i) => ([n.x, n.y] = sn.xy[i]));
+    chains.forEach((c, i) => (c.flip = sn.flip[i]));
+    chains.forEach((c, ci) => {
+      shapes[ci] = shape(c);
+      boxes[ci] = bbox(shapes[ci]);
     });
-    nodes.forEach((n, i) => {
-      const gx = Math.floor(n.x / R);
-      const gy = Math.floor(n.y / R);
-      for (let dx = -1; dx <= 1; dx++)
-        for (let dy = -1; dy <= 1; dy++) {
-          for (const j of grid.get(`${gx + dx},${gy + dy}`) || []) {
-            if (j <= i) continue;
-            const m = nodes[j];
-            let vx = m.x - n.x;
-            let vy = m.y - n.y;
-            let d = Math.hypot(vx, vy);
-            if (d >= R) continue;
-            if (d < 1e-6) (vx = Math.random() - 0.5), (vy = Math.random() - 0.5), (d = Math.hypot(vx, vy));
-            const f = ((R - d) / d) * 0.5;
-            fx[i] -= vx * f;
-            fy[i] -= vy * f;
-            fx[j] += vx * f;
-            fy[j] += vy * f;
+  };
+  let cur = totalCost();
+  let best = { cost: cur, sn: snapshot() };
+  const R = o.anneal;
+  for (let round = 0; round < R; round++) {
+    const T = o.T0 * Math.pow(o.T1 / o.T0, round / Math.max(1, R - 1));
+    const radius = Math.max(1, Math.round(5 * (1 - round / R)));
+    order.sort(() => rand() - 0.5);
+    for (const i of order) {
+      const n = K[i];
+      const x0 = n.x;
+      const y0 = n.y;
+      const before = localCost(i);
+      let bc = Infinity;
+      let bx = x0;
+      let by = y0;
+      for (let k = 0; k < o.tries; k++) {
+        const dx = Math.round((rand() * 2 - 1) * radius);
+        const dy = Math.round((rand() * 2 - 1) * radius);
+        if (!dx && !dy) continue;
+        n.x = x0 + dx;
+        n.y = y0 + dy;
+        refresh(i);
+        const c = localCost(i);
+        if (c < bc) {
+          bc = c;
+          bx = n.x;
+          by = n.y;
+        }
+      }
+      const delta = bc - before;
+      if (delta < 0 || (bc < 1e5 && rand() < Math.exp(-delta / T))) {
+        n.x = bx;
+        n.y = by;
+        cur += delta;
+      } else {
+        n.x = x0;
+        n.y = y0;
+      }
+      refresh(i);
+    }
+    // 꺾임 모양 바꿔 보기 (긴 쪽 먼저 / 짧은 쪽 먼저 / Z 모양)
+    for (let ci = 0; ci < chains.length; ci++) {
+      if (shapes[ci].length < 3) continue;
+      const i = chains[ci].ia;
+      const orig = chains[ci].flip;
+      let bestF = orig;
+      let bestC = localCost(i) + localCost(chains[ci].ib);
+      for (const f of [0, 1, 2]) {
+        if (f === orig) continue;
+        chains[ci].flip = f;
+        refresh(i);
+        const c = localCost(i) + localCost(chains[ci].ib);
+        if (c < bestC - 1e-6) {
+          bestC = c;
+          bestF = f;
+        }
+      }
+      chains[ci].flip = bestF;
+      refresh(i);
+    }
+    if (round % 10 === 0 || round === R - 1) {
+      cur = totalCost();
+      if (cur < best.cost) best = { cost: cur, sn: snapshot() };
+      if (o.verbose) console.log(`  ${round}: T=${T.toFixed(1)} 비용 ${cur.toFixed(0)} (최저 ${best.cost.toFixed(0)})`, breakdown());
+    }
+  }
+  restore(best.sn);
+  // 마무리: 한 칸씩 나아질 때만
+  for (let round = 0; round < 20; round++) {
+    let moved = 0;
+    for (const i of order) {
+      const n = K[i];
+      const x0 = n.x;
+      const y0 = n.y;
+      let bc = localCost(i);
+      let bx = x0;
+      let by = y0;
+      for (let dx = -2; dx <= 2; dx++)
+        for (let dy = -2; dy <= 2; dy++) {
+          if (!dx && !dy) continue;
+          n.x = x0 + dx;
+          n.y = y0 + dy;
+          refresh(i);
+          const c = localCost(i);
+          if (c < bc - 1e-6) {
+            bc = c;
+            bx = n.x;
+            by = n.y;
           }
         }
+      n.x = bx;
+      n.y = by;
+      refresh(i);
+      if (bx !== x0 || by !== y0) moved++;
+    }
+    if (!moved) break;
+  }
+  if (o.verbose) {
+    console.log('  마무리', totalCost().toFixed(0), breakdown());
+    const nm = (ci) => `${chains[ci].a}~${chains[ci].b}(${chains[ci].lines.join('/')},역${chains[ci].mids.length})`;
+    for (let ci = 0; ci < chains.length; ci++)
+      for (let cj = ci + 1; cj < chains.length; cj++) {
+        const v = pairCost(ci, cj);
+        if (v) console.log('   ', v >= W.overlap ? '겹침' : '교차', nm(ci), '×', nm(cj));
+      }
+    for (let ci = 0; ci < chains.length; ci++) for (let ni = 0; ni < K.length; ni++) if (nodeOnChain(ni, ci) >= W.nodeOnLine) console.log('    역이 선 위', K[ni].name, '←', nm(ci));
+  }
+
+  /* ---------- 체인 모양(위에서 정한 직선/꺾임) 위에 사이 역을 같은 간격으로 ---------- */
+  const pos = new Map(K.map((n) => [n.name, [n.x, n.y]]));
+  let bends = 0;
+  const edgesOut = [];
+  chains.forEach((c, ci) => {
+    const poly = shapes[ci];
+    const A = poly[0];
+    const B = poly[poly.length - 1];
+    if (poly.length > 2) bends++;
+    // 사이 역: 선 위에 같은 간격
+    const segLen = [];
+    let total = 0;
+    for (let i = 0; i + 1 < poly.length; i++) {
+      const l = Math.hypot(poly[i + 1][0] - poly[i][0], poly[i + 1][1] - poly[i][1]);
+      segLen.push(l);
+      total += l;
+    }
+    const at = (dist) => {
+      let d = dist;
+      for (let i = 0; i < segLen.length; i++) {
+        if (d <= segLen[i] || i === segLen.length - 1) {
+          const f = segLen[i] ? d / segLen[i] : 0;
+          return { p: [poly[i][0] + (poly[i + 1][0] - poly[i][0]) * f, poly[i][1] + (poly[i + 1][1] - poly[i][1]) * f], seg: i };
+        }
+        d -= segLen[i];
+      }
+    };
+    const n = c.mids.length + 1;
+    const pts = [{ p: A, seg: 0, name: c.a }];
+    c.mids.forEach((m, i) => {
+      const q = at((total * (i + 1)) / n);
+      pos.set(m, q.p);
+      pts.push({ ...q, name: m });
     });
-    // 4) 역이 상관없는 선 위에 올라가지 않게
-    if (it % 4 === 0) {
-      for (const e of edges) {
-        const A = nodes[e.a];
-        const B = nodes[e.b];
-        const x0 = Math.min(A.x, B.x) - 0.6;
-        const x1 = Math.max(A.x, B.x) + 0.6;
-        const y0 = Math.min(A.y, B.y) - 0.6;
-        const y1 = Math.max(A.y, B.y) + 0.6;
-        for (let gx = Math.floor(x0 / R); gx <= Math.floor(x1 / R); gx++)
-          for (let gy = Math.floor(y0 / R); gy <= Math.floor(y1 / R); gy++)
-            for (const i of grid.get(`${gx},${gy}`) || []) {
-              if (i === e.a || i === e.b) continue;
-              const P = nodes[i];
-              const vx = B.x - A.x;
-              const vy = B.y - A.y;
-              const tt = Math.max(0, Math.min(1, ((P.x - A.x) * vx + (P.y - A.y) * vy) / (vx * vx + vy * vy || 1)));
-              const qx = A.x + tt * vx;
-              const qy = A.y + tt * vy;
-              const d = Math.hypot(P.x - qx, P.y - qy);
-              if (d < 0.45 && tt > 0.02 && tt < 0.98) {
-                const f = ((0.45 - d) / (d || 1e-3)) * 0.8;
-                fx[i] += (P.x - qx) * f;
-                fy[i] += (P.y - qy) * f;
-                fx[e.a] -= ((P.x - qx) * f) / 2;
-                fy[e.a] -= ((P.y - qy) * f) / 2;
-                fx[e.b] -= ((P.x - qx) * f) / 2;
-                fy[e.b] -= ((P.y - qy) * f) / 2;
-              }
-            }
-      }
+    pts.push({ p: B, seg: segLen.length - 1, name: c.b });
+    // 역-역 구간 (사이에 꺾임점이 있으면 함께)
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const bendsIn = [];
+      for (let k = pts[i].seg; k < pts[i + 1].seg; k++) bendsIn.push(poly[k + 1]);
+      edgesOut.push({ a: pts[i].name, b: pts[i + 1].name, lines: c.lines, bends: bendsIn });
     }
-    // 5) 실제 위치로 약하게
-    for (let i = 0; i < N; i++) {
-      fx[i] += (nodes[i].ax - nodes[i].x) * anchorW;
-      fy[i] += (nodes[i].ay - nodes[i].y) * anchorW;
-    }
-    for (let i = 0; i < N; i++) {
-      const m = Math.hypot(fx[i], fy[i]);
-      const lim = 0.5;
-      const s = m > lim ? lim / m : 1;
-      nodes[i].x += fx[i] * step * s * 2;
-      nodes[i].y += fy[i] * step * s * 2;
-    }
-    clampBox();
-  }
+  });
 
-  // 마무리: 각 구간의 방향을 0/45/90도 중 하나로 고정하고, 그 방향에 수직인 오차만 없앤다
-  // (길이는 목표 근처로 약하게, 역끼리는 겹치지 않게)
-  for (const e of edges) {
-    const A = nodes[e.a];
-    const B = nodes[e.b];
-    let fdx = B.x - A.x;
-    let fdy = B.y - A.y;
-    if (e.flow) {
-      const F0 = nodes[e.flow[0]];
-      const F1 = nodes[e.flow[1]];
-      const fw = e.L > 2 ? (o.coreFlow ?? 0.35) : 0.5;
-      const fl = Math.hypot(F1.x - F0.x, F1.y - F0.y) || 1;
-      const ol = Math.hypot(fdx, fdy) || 1;
-      fdx = ((F1.x - F0.x) / fl) * fw + (fdx / ol) * (1 - fw);
-      fdy = ((F1.y - F0.y) / fl) * fw + (fdy / ol) * (1 - fw);
-    }
-    // 실제 구간 방향과 45도 넘게 어긋나면 구간 자체 방향을 따름
-    const own = snapDir(B.x - A.x, B.y - A.y);
-    const fl = snapDir(fdx, fdy);
-    e.d = own[0] * fl[0] + own[1] * fl[1] > 0.6 ? fl : own;
-  }
-  const fin = o.finIters || 2500;
-  const ROUNDS = 10;
-  for (let it = 0; it < fin * ROUNDS; it++) {
-    clampBox();
-    // 라운드마다: 아직 3도 넘게 어긋난 구간은 지금 모양에 맞는 방향으로 다시 고름 (모순되는 고리 해소)
-    if (it > 0 && it % fin === 0) {
-      for (const e of edges) {
-        const A = nodes[e.a];
-        const B = nodes[e.b];
-        const ang = Math.atan2(B.y - A.y, B.x - A.x);
-        const k = Math.round(ang / (Math.PI / 4)) * (Math.PI / 4);
-        if (Math.abs(ang - k) > (3 * Math.PI) / 180) e.d = snapDir(B.x - A.x, B.y - A.y);
-      }
-    }
-    for (const e of edges) {
-      const A = nodes[e.a];
-      const B = nodes[e.b];
-      const [dx, dy] = e.d;
-      const nx = -dy;
-      const ny = dx;
-      const vx = B.x - A.x;
-      const vy = B.y - A.y;
-      const perp = nx * vx + ny * vy;
-      A.x += nx * perp * 0.5;
-      A.y += ny * perp * 0.5;
-      B.x -= nx * perp * 0.5;
-      B.y -= ny * perp * 0.5;
-      const along = dx * (B.x - A.x) + dy * (B.y - A.y);
-      const k = along < e.L * 0.3 ? 0.5 : 0.004;
-      const c = (e.L - along) * k * 0.5;
-      A.x -= dx * c;
-      A.y -= dy * c;
-      B.x += dx * c;
-      B.y += dy * c;
-    }
-    if (it % 3 === 0) {
-      const R = o.finR || 0.62;
-      const grid = new Map();
-      nodes.forEach((n, i) => {
-        const k = `${Math.floor(n.x / R)},${Math.floor(n.y / R)}`;
-        if (!grid.has(k)) grid.set(k, []);
-        grid.get(k).push(i);
-      });
-      nodes.forEach((n, i) => {
-        const gx = Math.floor(n.x / R);
-        const gy = Math.floor(n.y / R);
-        for (let ddx = -1; ddx <= 1; ddx++)
-          for (let ddy = -1; ddy <= 1; ddy++)
-            for (const j of grid.get(`${gx + ddx},${gy + ddy}`) || []) {
-              if (j <= i) continue;
-              const m = nodes[j];
-              const vx = m.x - n.x;
-              const vy = m.y - n.y;
-              const d = Math.hypot(vx, vy) || 1e-6;
-              if (d >= R) continue;
-              const f = ((R - d) / d) * 0.25;
-              n.x -= vx * f;
-              n.y -= vy * f;
-              m.x += vx * f;
-              m.y += vy * f;
-            }
-      });
-    }
-  }
+  // 정규화: 왼쪽 위가 (1.5, 1.5)
+  const all = [...pos.values(), ...edgesOut.flatMap((e) => e.bends)];
+  const minX = Math.min(...all.map((p) => p[0])) - 1.5;
+  const minY = Math.min(...all.map((p) => p[1])) - 1.5;
+  const r2 = (v) => Math.round(v * 100) / 100;
+  const nodes = [...pos.entries()].map(([name, p]) => ({ name, x: r2(p[0] - minX), y: r2(p[1] - minY), lines: linesAt.get(name) }));
+  for (const e of edgesOut) e.bends = e.bends.map((p) => [r2(p[0] - minX), r2(p[1] - minY)]);
+  const byName = new Map(nodes.map((n) => [n.name, n]));
 
-  // 품질: 45도에서 벗어난 각도
-  let dev = 0;
-  let bad = 0;
-  for (const e of edges) {
-    const A = nodes[e.a];
-    const B = nodes[e.b];
-    const a = Math.atan2(B.y - A.y, B.x - A.x);
-    const k = Math.round(a / (Math.PI / 4)) * (Math.PI / 4);
-    dev = Math.max(dev, Math.abs(a - k));
-    if (Math.abs(a - k) > (3 * Math.PI) / 180) bad++;
+  // 품질: 0/45/90도가 아닌 선분, 교차
+  const pieces = [];
+  for (const e of edgesOut) {
+    const seq = [[byName.get(e.a).x, byName.get(e.a).y], ...e.bends, [byName.get(e.b).x, byName.get(e.b).y]];
+    for (let i = 0; i + 1 < seq.length; i++) pieces.push({ A: { x: seq[i][0], y: seq[i][1] }, B: { x: seq[i + 1][0], y: seq[i + 1][1] }, e });
   }
-
-  // 품질: 서로 이웃하지 않은 구간끼리 교차하는 수
+  const off = pieces.filter((p) => Math.hypot(p.B.x - p.A.x, p.B.y - p.A.y) > 0.05 && devDeg(p.B.x - p.A.x, p.B.y - p.A.y) > 1).length;
   let cross = 0;
   const inter = (p1, p2, p3, p4) => {
     const d = (a, b, c) => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
-    const d1 = d(p3, p4, p1);
-    const d2 = d(p3, p4, p2);
-    const d3 = d(p1, p2, p3);
-    const d4 = d(p1, p2, p4);
-    return d1 * d2 < 0 && d3 * d4 < 0;
+    return d(p3, p4, p1) * d(p3, p4, p2) < 0 && d(p1, p2, p3) * d(p1, p2, p4) < 0;
   };
-  for (let i = 0; i < edges.length; i++)
-    for (let j = i + 1; j < edges.length; j++) {
-      const a = edges[i];
-      const b = edges[j];
-      if (a.a === b.a || a.a === b.b || a.b === b.a || a.b === b.b) continue;
-      if (inter(nodes[a.a], nodes[a.b], nodes[b.a], nodes[b.b])) cross++;
+  for (let i = 0; i < pieces.length; i++)
+    for (let j = i + 1; j < pieces.length; j++) {
+      const a = pieces[i];
+      const b = pieces[j];
+      if (a.e === b.e || a.e.a === b.e.a || a.e.a === b.e.b || a.e.b === b.e.a || a.e.b === b.e.b) continue;
+      if (inter(a.A, a.B, b.A, b.B)) cross++;
     }
 
-  // 정규화: 왼쪽 위 (0,0)
-  const minX = Math.min(...nodes.map((n) => n.x)) - 1.5;
-  const minY = Math.min(...nodes.map((n) => n.y)) - 1.5;
-  for (const n of nodes) {
-    n.x = Math.round((n.x - minX) * 100) / 100;
-    n.y = Math.round((n.y - minY) * 100) / 100;
-  }
-  const W = Math.max(...nodes.map((n) => n.x)) + 1.5;
-  const H = Math.max(...nodes.map((n) => n.y)) + 1.5;
-
-  placeLabels(nodes, edges, o.font || 0.34);
+  const lq = placeLabels(nodes, pieces, o.font || 0.34);
   return {
-    w: Math.round(W * 100) / 100,
-    h: Math.round(H * 100) / 100,
+    w: r2(Math.max(...all.map((p) => p[0])) - minX + 1.5),
+    h: r2(Math.max(...all.map((p) => p[1])) - minY + 1.5),
     nodes: Object.fromEntries(nodes.map((n) => [n.name, [n.x, n.y, n.lp]])),
-    edges: edges.map((e) => [nodes[e.a].name, nodes[e.b].name, e.lines]),
-    maxDevDeg: Math.round((dev * 180) / Math.PI),
-    offEdges: `${bad}/${edges.length}`,
-    crossings: cross,
+    // [역A, 역B, 노선들, 꺾임점들([x,y]…, A→B 순서)]
+    edges: edgesOut.map((e) => (e.bends.length ? [e.a, e.b, e.lines, e.bends] : [e.a, e.b, e.lines])),
+    stats: { keys: K.length, cost: Math.round(totalCost()), chains: chains.length, bends, off, cross, labelOverlaps: lq.overlaps, labelCovers: lq.covers },
   };
 }
 
-/* 역 이름 자리 고르기: 0=오른쪽 1=왼쪽 2=위 3=아래 4=오른쪽위 5=오른쪽아래 6=왼쪽위 7=왼쪽아래 */
-function placeLabels(nodes, edges, fs) {
+/* 역 이름 자리: 0=오른쪽 1=왼쪽 2=위 3=아래 4=오른쪽위 5=오른쪽아래 6=왼쪽위 7=왼쪽아래 */
+function placeLabels(nodes, pieces, fs) {
   const placed = [];
   const boxOf = (n, p) => {
     const w = n.name.replace(/\(.*?\)/, '').length * fs * 0.98 + 0.05;
@@ -428,9 +570,9 @@ function placeLabels(nodes, edges, fs) {
   };
   const hitBox = (b, x0, y0, x1, y1) => !(b[2] < x0 || b[0] > x1 || b[3] < y0 || b[1] > y1);
   const segHits = (b, A, B) => {
-    for (let k = 1; k < 10; k++) {
-      const x = A.x + ((B.x - A.x) * k) / 10;
-      const y = A.y + ((B.y - A.y) * k) / 10;
+    for (let k = 0; k <= 12; k++) {
+      const x = A.x + ((B.x - A.x) * k) / 12;
+      const y = A.y + ((B.y - A.y) * k) / 12;
       if (x > b[0] && x < b[2] && y > b[1] && y < b[3]) return true;
     }
     return false;
@@ -442,10 +584,10 @@ function placeLabels(nodes, edges, fs) {
     for (let p = 0; p < 8; p++) {
       const b = boxOf(n, p);
       let cost = p < 2 ? 0 : p < 4 ? 0.4 : 0.6; // 좌우를 선호
-      for (const e of edges) {
-        const A = nodes[e.a];
-        const B = nodes[e.b];
-        if (Math.max(A.x, B.x) < b[0] - 1 || Math.min(A.x, B.x) > b[2] + 1 || Math.max(A.y, B.y) < b[1] - 1 || Math.min(A.y, B.y) > b[3] + 1) continue;
+      for (const pc of pieces) {
+        const A = pc.A;
+        const B = pc.B;
+        if (Math.max(A.x, B.x) < b[0] - 0.1 || Math.min(A.x, B.x) > b[2] + 0.1 || Math.max(A.y, B.y) < b[1] - 0.1 || Math.min(A.y, B.y) > b[3] + 0.1) continue;
         if (segHits(b, A, B)) cost += 3;
       }
       for (const m of nodes) if (m !== n && hitBox(b, m.x - 0.18, m.y - 0.18, m.x + 0.18, m.y + 0.18)) cost += 4;
@@ -453,20 +595,53 @@ function placeLabels(nodes, edges, fs) {
       if (!best || cost < best.cost) best = { p, cost, b };
     }
     n.lp = best.p;
+    n.lb = best.b;
     placed.push(best.b);
   }
+  let overlaps = 0;
+  for (let i = 0; i < placed.length; i++)
+    for (let j = i + 1; j < placed.length; j++) if (hitBox(placed[i], placed[j][0], placed[j][1], placed[j][2], placed[j][3])) overlaps++;
+  let covers = 0;
+  for (const n of nodes) for (const m of nodes) if (m !== n && hitBox(n.lb, m.x - 0.12, m.y - 0.12, m.x + 0.12, m.y + 0.12)) covers++;
+  return { overlaps, covers };
 }
 
+/* ---------- 도시별 설정 ---------- */
+const BASE = {
+  anneal: 300,
+  seeds: [12345, 777, 2024, 31337, 9001, 4242],
+  tries: 10,
+  T0: 120,
+  T1: 0.5,
+  startScale: 1.0,
+  longSpacing: 0.75, // 역 10개 넘는 긴 구간의 역 간격
+  minSpacing: 0.7,
+  weights: { cross: 200, overlap: 400, nodeOnLine: 300, nodeNear: 25, nodeClose: 40, len: 3, short: 60, bend: 4, turn45: 3, turn90: 10, turnSharp: 80 },
+};
+const CITY_OPTS = { capital: {}, busan: {}, daegu: {}, daejeon: {}, gwangju: {} };
+
 const out = {};
+const ov = process.env.SC_OPTS ? JSON.parse(process.env.SC_OPTS) : {};
 for (const city of CITIES) {
-  const t0 = Date.now();
-  const ov = process.env.SC_OPTS ? JSON.parse(process.env.SC_OPTS) : {};
   if (process.env.SC_ONLY && process.env.SC_ONLY !== city.id) continue;
-  const r = layoutCity(city, Object.assign({}, city.id === 'capital' ? { iters: 6000, finIters: 1500, center: '시청', coreKm: 5, fadeKm: 18, coreL: 2.2, coreFlow: 0.6, density: 1.0, aspect: 1.25, finR: 0.85, innerKm: 3, innerL: 3.0 } : { iters: 3000, finIters: 800, coreKm: 4, fadeKm: 14 }, city.id === 'capital' ? ov : {}));
+  const t0 = Date.now();
+  // 여러 번 시도해 가장 좋은 배치 (비용이 낮은 것)
+  let r = null;
+  const seeds = (CITY_OPTS[city.id].seeds || BASE.seeds).slice(0, Number(process.env.SC_SEEDS) || 99);
+  for (const seed of seeds) {
+    const t = layoutCity(city, Object.assign({}, BASE, CITY_OPTS[city.id], process.env.SC_ONLY ? ov : {}, { seed }));
+    if (process.env.SC_ONLY) console.log(`  seed ${seed}: 비용 ${t.stats.cost}, 교차 ${t.stats.cross}`);
+    if (!r || t.stats.cost < r.stats.cost) r = t;
+  }
   out[city.id] = r;
-  console.log(`${city.name}: 역 ${Object.keys(r.nodes).length}개, ${r.w}×${r.h}, 최대 각도 오차 ${r.maxDevDeg}°, 3°넘는 구간 ${r.offEdges}, 교차 ${r.crossings}, ${Date.now() - t0}ms`);
+  const s = r.stats;
+  console.log(
+    `${city.name}: ${r.w}×${r.h}, 비용 ${s.cost}, 주요역 ${s.keys}, 체인 ${s.chains}, 꺾임 ${s.bends}, 비스듬한 선분 ${s.off}, 교차 ${s.cross}, 이름겹침 ${s.labelOverlaps}, 이름이 역 가림 ${s.labelCovers}, ${Date.now() - t0}ms`
+  );
 }
-fs.writeFileSync(
-  path.join(__dirname, '../public/schematic.js'),
-  `/* 공식 노선도 스타일 배치 — tools/build-schematic.js 로 생성 (단위: 역간 거리 1). nodes: 역 → [x, y, 이름 위치] */\nwindow.SUBWAY_SCHEMATIC = ${JSON.stringify(out)};\n`
-);
+if (!process.env.SC_ONLY) {
+  fs.writeFileSync(
+    path.join(__dirname, '../public/schematic.js'),
+    `/* 공식 노선도 스타일 배치 — tools/build-schematic.js 로 생성 (단위: 역간 거리 약 1). nodes: 역 → [x, y, 이름 위치], edges: [역A, 역B, 노선들, 꺾임점들] */\nwindow.SUBWAY_SCHEMATIC = ${JSON.stringify(out)};\n`
+  );
+}

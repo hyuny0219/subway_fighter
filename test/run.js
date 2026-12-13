@@ -76,7 +76,20 @@ require('../public/schematic.js');
 for (const c of CITIES) {
   const S = window.SUBWAY_SCHEMATIC[c.id];
   for (const l of c.lines) for (const sg of l.segments) for (const st of sg.stations) assert(S.nodes[st], `배치 없음 ${c.id} ${st}`);
-  if (c.id !== 'capital') assert.strictEqual(S.offEdges.split('/')[0], '0', `${c.name} 각도`);
+  // 모든 선분이 0/45/90도 (꺾임점 포함), 교차는 수도권만 소수 허용
+  const P = (n) => S.nodes[n];
+  for (const [a, b, , bends] of S.edges) {
+    const seq = [P(a), ...(bends || []), P(b)];
+    for (let i = 0; i + 1 < seq.length; i++) {
+      const dx = seq[i + 1][0] - seq[i][0];
+      const dy = seq[i + 1][1] - seq[i][1];
+      if (Math.hypot(dx, dy) < 0.05) continue;
+      const ang = Math.atan2(dy, dx);
+      const dev = Math.abs(ang - Math.round(ang / (Math.PI / 4)) * (Math.PI / 4)) * 180 / Math.PI;
+      assert(dev < 1, `${c.name} ${a}-${b} 각도 ${dev.toFixed(1)}°`);
+    }
+  }
+  assert(S.stats.cross <= (c.id === 'capital' ? 5 : 0), `${c.name} 교차 ${S.stats.cross}`);
 }
 console.log('OK — 공식 노선도 배치');
 
