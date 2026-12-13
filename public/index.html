@@ -35,8 +35,10 @@
   <nav class="favs" id="favs" hidden></nav>
 
   <section class="route" id="route" hidden>
+    <div class="route-mini" id="routeMini"></div>
     <div class="route-head">
       <h2>🧭 길찾기</h2>
+      <button class="fold" id="routeFold" aria-label="길찾기 접기">접기 ▴</button>
       <button class="close" id="routeClose" aria-label="길찾기 닫기">✕</button>
     </div>
     <div class="route-inputs">
@@ -95,7 +97,7 @@
             <button id="nmOut" aria-label="축소">－</button>
             <button id="nmFit" aria-label="전체 보기">⤢</button>
           </div>
-          <div class="nm-hint" id="nmHint">노선을 누르면 노선별 보기 · 역을 누르면 출발/경유/도착 지정</div>
+          <div class="nm-hint" id="nmHint">확대해서 역을 누르면 출발·경유·도착 · 노선을 누르면 노선 보기</div>
           <div class="nm-pop" id="nmPop" hidden></div>
         </div>
       </div>
@@ -159,7 +161,7 @@
 
   <script src="config.js"></script>
   <script src="data.js"></script>
-  <script src="coords.js"></script>
+  <script src="schematic.js"></script>
   <script src="schedule.js"></script>
   <script src="route.js"></script>
   <script src="congestion.js"></script>

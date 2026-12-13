@@ -1,6 +1,6 @@
 /* 오프라인 지원: 앱 파일은 캐시 우선(백그라운드 갱신), /api 는 항상 네트워크 */
-const CACHE = 'subway-fighter-v7';
-const ASSETS = ['./', 'index.html', 'config.js', 'style.css', 'data.js', 'coords.js', 'schedule.js', 'netmap.js', 'route.js', 'congestion.js', 'app.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png'];
+const CACHE = 'subway-fighter-v9';
+const ASSETS = ['./', 'index.html', 'config.js', 'style.css', 'data.js', 'schematic.js', 'schedule.js', 'netmap.js', 'route.js', 'congestion.js', 'app.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));

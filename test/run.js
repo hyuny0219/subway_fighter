@@ -71,6 +71,15 @@ for (const c of CITIES) for (const l of c.lines) for (const sg of l.segments) fo
 assert.deepStrictEqual(missingCoords, [], '좌표 없음');
 console.log('OK — 역 좌표');
 
+// 공식 노선도 배치: 모든 역이 있고, 부산·대구·대전·광주는 모든 구간이 0/45/90도
+require('../public/schematic.js');
+for (const c of CITIES) {
+  const S = window.SUBWAY_SCHEMATIC[c.id];
+  for (const l of c.lines) for (const sg of l.segments) for (const st of sg.stations) assert(S.nodes[st], `배치 없음 ${c.id} ${st}`);
+  if (c.id !== 'capital') assert.strictEqual(S.offEdges.split('/')[0], '0', `${c.name} 각도`);
+}
+console.log('OK — 공식 노선도 배치');
+
 // 혼잡도 추정
 const C = require('../public/congestion.js');
 const line2 = cap.lines.find((l) => l.id === 's2');
