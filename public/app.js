@@ -42,8 +42,8 @@
 
   /* ---------- 상단 내비게이션 ---------- */
   function renderCities() {
-    $('cities').innerHTML = CITIES.map(
-      (c) => `<button class="chip ${c.id === state.city ? 'active' : ''}" data-city="${c.id}">${esc(c.name)}</button>`
+    $('citySelect').innerHTML = CITIES.map(
+      (c) => `<option value="${c.id}" ${c.id === state.city ? 'selected' : ''}>${esc(c.name)}</option>`
     ).join('');
   }
   /** 노선별 화면의 노선 선택 목록 (현재 지역의 노선) */
@@ -58,10 +58,9 @@
     selectLine(id, state.station && lineById[id].segments.some((s) => s.stations.includes(state.station)) ? state.station : null);
   });
 
-  $('cities').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-city]');
-    if (!b) return;
-    const city = CITIES.find((c) => c.id === b.dataset.city);
+  $('citySelect').addEventListener('change', (e) => {
+    const city = CITIES.find((c) => c.id === e.target.value);
+    if (!city) return;
     if (state.view === 'route') return openMap(city.id);
     if (state.view === 'map') {
       state.city = city.id;

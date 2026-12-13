@@ -64,7 +64,13 @@ body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; }
 }
 .line-chip.active { border-color: var(--c); }
 
-.search { position: relative; padding: 0 16px 8px; }
+.search { position: relative; display: flex; gap: 8px; padding: 10px 16px 8px; }
+.search input { flex: 1; min-width: 0; }
+.city-select {
+  flex: none; font-size: 16px; font-weight: 700; padding: 10px 10px; border-radius: 10px;
+  border: 1px solid #334155; background: var(--card2); color: var(--text);
+}
+.search > .search-results { top: 100%; margin-top: -4px; }
 .search input {
   font-size: 16px; /* iOS 입력 시 확대 방지 */
   width: 100%; padding: 10px 14px; border-radius: 10px; border: 1px solid #334155; background: var(--card);
@@ -336,7 +342,7 @@ body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; }
   .clock { font-size: 13px; }
   .cities, .lines, .favs { padding-left: 12px; padding-right: 12px; scrollbar-width: none; }
   .cities::-webkit-scrollbar, .lines::-webkit-scrollbar, .favs::-webkit-scrollbar { display: none; }
-  .search { padding: 0 12px 8px; }
+  .search { padding: 10px 12px 8px; }
   .search-results { left: 12px; right: 12px; }
   .diagram { max-height: none; overflow: visible; flex-direction: column; gap: 8px; }
   .segment { min-width: 0; width: 100%; }
