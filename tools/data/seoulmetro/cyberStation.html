@@ -1,0 +1,3906 @@
+
+
+
+<!DOCTYPE html>
+<html lang='ko'>
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<meta name="format-detection"
+	content="telephone=no, address=no, email=no">
+<meta name="keywords" content="사이버 스테이션">
+<meta name="description" content="사이버 스테이션">
+<meta name="viewport"
+	content="width=device-width, height=device-height, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, target-densitydpi=device-dpi" />
+
+
+<title>서울교통공사 사이버 스테이션</title>
+
+<link rel="stylesheet" type="text/css"
+	href="/common/resources/cyber/common.css">
+<link rel="stylesheet" type="text/css"
+	href="/common/resources/fancyBox/fancybox.custom.css">
+<script type="text/javascript"
+	src="/common/resources/cyber/js/jquery-1.11.1.min.js"></script>
+<script type="text/javascript"
+	src="/common/resources/js/jquery.form.min.js"></script>
+<script type="text/javascript"
+	src="/common/resources/fancyBox/jquery.fancybox.min.js"></script>
+<script type="text/javascript"
+	src="/common/resources/cyber/js/jquery.subwayMap.svg-0.5.0.js"></script>
+<script type="text/javascript" src="/kr/getLineData.do"></script>
+<script type="text/javascript"
+	src="/common/resources/cyber/js/common.js"></script>
+
+<script type="text/javascript"
+	src="http://apis.daum.net/maps/maps3.js?apikey=ddb807a47b1943c2cf7311c30962fd26"></script>
+<script type="text/javascript"
+	src="//dapi.kakao.com/v2/maps/sdk.js?appkey=ddb807a47b1943c2cf7311c30962fd26&libraries=services,clusterer,drawing"></script>
+<script type="text/javascript"
+	src="//dapi.kakao.com/v2/maps/sdk.js?appkey=1bcf21111c41cdc78884fb50643eda2b"></script>
+<script type="text/javascript"
+	src="//dapi.kakao.com/v2/maps/sdk.js?appkey=1bcf21111c41cdc78884fb50643eda2b&libraries=services,clusterer,drawing"></script>
+
+<style type="text/css">
+header.skip {
+	overflow: hidden;
+	height: 0;
+}
+
+header.skip a {
+	font-size: 0;
+}
+
+header.skip #window-shortcut {
+	display: none;
+}
+
+.moranIn {
+	font-size: 10.5px
+}
+
+.textInputBox .textInput .items .item .item-name{
+	color : #535353;
+}
+
+.carbonInfo{
+    text-align: left;
+    padding-left: 35px;
+}
+
+.wayInfo .firstLastTrain .subTitle {
+    color: #000;
+    font-size: 13px;
+    background: #eee;
+    padding: 5px;
+    border-right: 1px solid #dfdfdf;
+    border-bottom: 1px solid #dfdfdf;
+}
+
+</style>
+</head>
+<body>
+	<!-- 
+	<header class="skip">
+		<a href="#stationSearch">역검색 바로가기</a>
+		<a id="stationInfo-shortcut" href="#stationInfo">역정보 바로가기</a>
+	</header> -->
+	<section class='contents'>
+		<header>
+			<div class='header'>
+				
+					<div class='headerTrainInfo'>
+						<button type="button"
+							onclick="window.open('https://smss.seoulmetro.co.kr/traininfo/traininfoUserView.do','')"; title="실시간열차운행정보 새 창 열기">
+							<span class='trainInfobtnCon'>실시간열차운행정보</span>
+						</button>
+					</div>
+				
+				<a href='/kr/cyberStation.do?menuIdx=538' class='headerBtn1' aria-current="page" >한국어</a>
+				<a href='/en/cyberStation.do?menuIdx=337' class='headerBtn2'  >ENGLISH</a>
+				<div class='headerBtn3'>
+					<button type="button" onclick="$(this).siblings().slideToggle(300)">
+						노선도 다운로드
+					</button>
+					<ul style="display: none;">
+						<li class='title'>노선도</li>
+						<li><a href="/download/map_korea.pdf" target="_blank"
+							title='파일다운로드 새 창 열림'><span>노선도</span><span>&#128190;</span></a></li>
+						<li><a href="/download/map_english.jpg" target="_blank"
+							title='파일다운로드 새 창 열림'><span>Route Map</span><span>&#128190;</span></a></li>
+						<li><a href="/download/map_chinese.jpg" target="_blank"
+							title='파일다운로드 새 창 열림'><span>地铁路线图</span><span>&#128190;</span></a></li>
+						<li><a href="/download/map_japanese.jpg" target="_blank"
+							title='파일다운로드 새 창 열림'><span>地下鉄路線図</span><span>&#128190;</span></a></li>
+						<!-- <li><a href="/download/map_color_blindness.zip" target="_blank" title='새창열림'><span>색각이상자용</span><span>&#128190;</span></a></li> -->
+					</ul>
+					
+					<!--  
+					<ul style="display:none;">
+						<li class='title'>열차시간표</li>
+						<li><a href="/download/1-4timeTable.zip" target="_blank" title='새창열림'><span>1-4호선 시각표</span><span>&#128190;</span></a></li>
+						<li><a href="/download/5-8timeTable.zip" target="_blank" title='새창열림'><span>5-8호선 시각표</span><span>&#128190;</span></a></li>
+					</ul>-->
+					<ul style="display: none;">
+						<li><a href="http://www.kogl.or.kr/info/licenseType3.do"
+							target="_blank" title='새창열림'><img
+								src="/common/resources/cyber/img/img_opentype03.png"
+								alt="공공누리 공공저작물 자유이용허락 아이콘(출처표시, 변경금지)"></a></li>
+					</ul>
+				</div>
+				<div class="container">
+
+					<div id="stationSearchBox" class="textInputBox">
+						<h4>
+							역검색
+						</h4>
+						<div class="textInput instant">
+							<input type="text" title="찾으실 역명을 입력하세요."
+								placeholder="찾으실 역명을 입력하세요" />
+							<button type="button" id="stationSearchBoxButton" style="position: absolute; top: 0; right: 0;">
+								검색
+							</button>
+						</div>
+						
+					</div>
+				</div>
+			</div>
+			<div class="right-menu">
+				<span class="menu-icon"></span> <span class="menu-bg"></span>
+			</div>
+			<div class='title-bar'>
+				<div class='logoWrap'>
+					<h1 style="padding: 0; margin: 0;">
+						<a style="display: inline-block;" href="/kr/cyberStation.do"><img
+							class='imgLogo' src='/common/resources/cyber/img/logo_kr.png' alt='서울교통공사 사이버스테이션' /></a>
+					</h1>
+
+				</div>
+				<div class='mapInfo'>
+					<h4>
+						노선별 보기
+					</h4>
+					<ul>
+						<li data-line-id="2-1"><a href="#" title="1호선"><img
+							src='/common/resources/cyber/img/marker01.png' alt='1호선' /><span>1호선</span>
+						<div class='so mapInfoText'></div></a></li>
+						<li data-line-id="3-2"><a href="#" title="2호선"><img
+							src='/common/resources/cyber/img/marker02.png' alt='2호선' /><span>2호선</span>
+						<div class='so mapInfoText'></div></a></li>
+						<li data-line-id="4-3"><a href="#" title="3호선"><img
+							src='/common/resources/cyber/img/marker03.png' alt='3호선' /><span>3호선</span>
+						<div class='so mapInfoText'></div></a></li>
+						<li data-line-id="5-4"><a href="#" title="4호선"><img
+							src='/common/resources/cyber/img/marker04.png' alt='4호선' /><span>4호선</span>
+						<div class='so mapInfoText'></div></a></li>
+						<li data-line-id="6-5"><a href="#" title="5호선"><img
+							src='/common/resources/cyber/img/marker05.png' alt='5호선' /><span>5호선</span>
+						<div class='so mapInfoText'></div></a></li>
+						<li data-line-id="7-6"><a href="#" title="6호선"><img
+							src='/common/resources/cyber/img/marker06.png' alt='6호선' /><span>6호선</span>
+						<div class='so mapInfoText'></div></a></li>
+						<li data-line-id="8-7"><a href="#" title="7호선"><img
+							src='/common/resources/cyber/img/marker07.png' alt='7호선' /><span>7호선</span>
+						<div class='so mapInfoText'></div></a></li>
+						<li data-line-id="9-8"><a href="#" title="8호선"><img
+							src='/common/resources/cyber/img/marker08.png' alt='8호선v' /><span>8호선</span>
+						<div class='so mapInfoText'></div></a></li>
+						<li data-line-id="10-9"><a href="#" title="9호선"><img
+							src='/common/resources/cyber/img/marker09.png' alt='9호선' /><span>9호선</span>
+						<div class='so mapInfoText'></div></a></li>
+						<li data-line-id="I"><a href="#" title="인천1호선"><img
+							src='/common/resources/cyber/img/marker10.png' alt='인천1호선' /><span>인천1호선</span>
+						<div class='so mapInfoText'></div></a></li>
+						<li data-line-id="I2"><a href="#" title="인천2호선"><img
+							src='/common/resources/cyber/img/marker11.png' alt='인천2호선' /><span>인천2호선</span>
+						<div class='so mapInfoText'></div></a></li>
+						<li data-line-id="B"><a href="#" title="수인분당선"><img
+							src='/common/resources/cyber/img/marker12.png' alt='수인분당선' /><span>수인분당선</span>
+						<div class='so mapInfoText'></div></a></li>
+						<li data-line-id="S"><a href="#" title="신분당"><img
+							src='/common/resources/cyber/img/marker13.png' alt='신분당' /><span>신분당</span>
+						<div class='so mapInfoText'></div></a></li>
+						<li data-line-id="K"><a href="#" title="경의중앙"><img
+							src='/common/resources/cyber/img/marker14.png' alt='경의중앙' /><span>경의중앙</span>
+						<div class='so mapInfoText'></div></a></li>
+						<li data-line-id="A"><a href="#" title="공항철도"><img
+							src='/common/resources/cyber/img/marker15.png' alt='공항철도' /><span>공항철도</span>
+						<div class='so mapInfoText'></div></a></li>
+						<li data-line-id="G"><a href="#" title="경춘선"><img
+							src='/common/resources/cyber/img/marker16.png' alt='경춘선' /><span>경춘선</span>
+						<div class='so mapInfoText'></div></a></li>
+						
+						<li data-line-id="U"><a href="#" title="의정부경전철"><img
+							src='/common/resources/cyber/img/marker18.png' alt='의정부경전철' /><span>의정부경전철</span>
+						<div class='so mapInfoText'></div></a></li>
+						<li data-line-id="E"><a href="#" title="용인경전철"><img
+							src='/common/resources/cyber/img/marker19.png' alt='용인경전철' /><span>용인경전철</span>
+						<div class='so mapInfoText'></div></a></li>
+						<li data-line-id="KK"><a href="#" title="경강선"><img
+							src='/common/resources/cyber/img/marker20.png' alt='경강선' /><span>경강선</span>
+						<div class='so mapInfoText'></div></a></li>
+						<li data-line-id="W"><a href="#" title="우이신설경전철"><img
+							src='/common/resources/cyber/img/marker21.png' alt='우이신설경전철' /><span>우이신설경전철</span>
+						<div class='so mapInfoText'></div></a></li>
+						<li data-line-id="SH"><a href="#" title="서해선"><img
+							src='/common/resources/cyber/img/marker22.png' alt='서해선' /><span>서해선</span>
+						<div class='so mapInfoText'></div></a></li>
+						<li data-line-id="KP"><a href="#" title="김포도시철도"><img
+							src='/common/resources/cyber/img/marker23.png' alt='김포도시철도' /><span>김포도시철도</span>
+						<div class='so mapInfoText'></div></a></li>
+						<li data-line-id="SL"><a href="#" title="신림선"><img
+							src='/common/resources/cyber/img/marker24.png' alt='신림선' /><span>신림선</span>
+						<div class='so mapInfoText'></div></a></li>
+						<li data-line-id="1-GA"><a href="#" title="GTX-A"><img
+							src='/common/resources/cyber/img/marker25.png' alt='GTX-A' /><span>GTX-A</span>
+						<div class='so mapInfoText'></div></a></li>
+					</ul>
+				</div>
+
+			</div>
+		</header>
+		<div>
+			<div class='side'>
+				<article class="searchWrap">
+
+					<figure class='searchImg'>
+						<a href="#" class="search-type search-s" id="stationSearch"> <img
+							src='/common/resources/cyber/img/search_i_s.png'
+							alt='' /> <span class="search-name">역검색</span> <span class="search-name-e">Station Search</span>
+						</a>
+						
+						<script>
+						$("a.search-s").click(function () {
+							$("#searchReset").click();
+							var $input = $("#stationSearchBox").find("input");
+							$input.val("").click();
+							$.fancybox.open('#stationSearchBox',{
+								padding : 0,
+								closeBtn : true,
+								minHeight : 10,
+								title : "<span style='font-weight:normal'>찾으실 역명을 입력하세요</span>",
+								afterShow : function () {
+									$("#stationSearchBox").find("input").focus();
+									
+									$("a[title='Close']").on("click", function(){
+										$('#stationSearch').focus();
+									});
+									
+									$("a.fancybox-close").on("click", function(){
+										$('#stationSearch').focus();
+									});
+									
+								},
+								afterClose: function() {
+// 									$("#stationSearch").focus();
+
+								}
+							});
+						});
+						var isCtrlOn = false;
+						$("body")
+						.on("keyup", function (e) {
+							if ( e.keyCode == 17 ) isCtrlOn = false;
+							if ( e.keyCode == 27 && $(".fancybox-overlay").length > 0 ) {
+								$.fancybox.close();
+							}
+						})
+						.on("keydown", function (e) {
+							if ( e.keyCode == 17 ) isCtrlOn = true;
+							if ( e.keyCode == 70 && isCtrlOn && $(".fancybox-overlay").length == 0 ) {
+								e.preventDefault();
+								e.stopPropagation();
+								$("a.search-s").click();
+							}
+						});
+						</script>
+					</figure>
+
+					<form id="searchForm" name="searchForm" method="post"
+						action="./getRouteSearchResult.do"><input type="hidden" name="ptSignature" value="AZ0/kgGJkAa6vt4t0MQBAPa0ImWKgYBUiyooXNykHs6/YTUZOdnF2bz1kFc7CuvWXwMPc+116UsP55QaPXVq2y/UVCu4B6vjblkYolEIzyP8lhG9TrTttrGJrXaognWhlcPklPNXtWoZuFQb3P2fc+MjhcW3ZYD3elqsQfCW1KroUUX8ewvpqyn6slE5WSLg" />
+
+						<input type="hidden" name="departureId" value="" /> <input
+							type="hidden" name="stopId" value="" /> <input type="hidden"
+							name="arrivalId" value="" /> <input type="hidden" name="sKind"
+							value="1" /> <input type="hidden" name="sTime" value="" /> <input
+							type="hidden" name="weekTag" value="" /> <input type="hidden"
+							name="isArrivalTimeSearch" value="" />
+						<h4
+							style="position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); clip-path: inset(50%);">경로탐색
+							방법 선택</h4>
+						<ul class='searchWay'>
+							<li class='first'><a href='#' data-kind="1" class="active"
+								title="선택됨">최소시간</a></li>
+							<li><a href='#' data-kind="4">최단거리</a></li>
+							<li><a href='#' data-kind="2">최소환승</a></li>
+						</ul>
+						<script>
+						$(".searchWay").on("click", "a", function () {
+							var $response = $(".responseWrap");
+							if ( !$response.hasClass("on") ) {
+								$("#searchReset").click();
+								if ($(".moSearchBox:visible").length == 0) $(".moSearchBox").show();
+							}
+							var $this = $(this);
+							var $form = $(".searchWay");
+							var isActive = $this.hasClass("active");
+							$form.find(".active").attr("title","");
+							$form.find(".active").removeClass("active");
+							$this.addClass("active");
+							$this.attr('title','선택됨');
+							var kind = $this.attr("data-kind");
+							$("input[name='sKind']").val( kind );
+							if ( $response.hasClass("on") && !isActive ) {
+								/* var $wrap = $("article.wayInfo").children(".btnWrap");
+								$wrap.find("on").removeClass("on");
+								$wrap.find("a[data-kind='"+kind+"']").addClass("on"); */
+								sendQuery();
+							}
+							$("#start-name").focus();
+							
+							return false;
+						});
+						</script>
+						<div class='moSearchBox'>
+							<div class='textInputBox'>
+								<label for='start-name'>출발</label>
+								<div class='instant textInput'>
+									<input type='text' id="start-name" class="station-name"
+										data-hiddenname="departureId" data-markername="setMarkerStart"
+										autocomplete="off" />
+								</div>
+								<label for='stop-name'>경유</label>
+								<div class='instant textInput'>
+									<input type='text' id="stop-name" class="station-name"
+										data-hiddenname="stopId" data-markername="setMarkerStop"
+										autocomplete="off" />
+								</div>
+								<label for='end-name'>도착</label>
+								<div class='instant textInput'>
+									<input type='text' id="end-name" class="station-name"
+										data-hiddenname="arrivalId" data-markername="setMarkerEnd"
+										autocomplete="off" />
+								</div>
+							</div>
+
+							<ul class='submitBtnBox'>
+								<li class='first'><button type="submit">
+										<span class='ico1'>경로탐색</span>
+									</button></li>
+								<li class="second"><button type="reset" id="searchReset">
+										<span class='ico2'>새로고침</span>
+									</button></li>
+								<li class='closeSearch'><button type="button"
+										onclick="$(this).parents('.moSearchBox').hide()">
+										<span class='ico3'>닫기</span>
+									</button></li>
+							</ul>
+						</div>
+					</form>
+
+				</article>
+				<article class='responseWrap '>
+					<div class='responInfo'>
+						
+							<p class='time'>
+								<span class="cBlue res-stopCount"></span> 정차역 | <span
+									class="cBlue res-transferNum"></span> 환승<br /> 전체 <span
+									class="cBlue res-distance"></span> km | 약 <span
+									class="cBlue res-totalTime"></span> 소요
+							</p>
+							<p class='price'>
+								요금 <span class="cBlue res-price"></span>원(카드)&nbsp;|&nbsp;<span
+									class="cBlue res-price2"></span>원(현금)
+							</p>
+							<p class='price'>
+								청소년 <span class="cBlue res-teensPrice"></span>원(카드)&nbsp;|&nbsp;<span
+									class="cBlue res-teensPrice2"></span>원(현금)
+							</p>
+							<p class='price'>
+								어린이 <span class="cBlue res-childPrice"></span>원(카드)&nbsp;|&nbsp;<span
+									class="cBlue res-childPrice"></span>원(현금)
+							</p>
+							<p class='price'>
+								정기권 <span class="cBlue res-regular"></span><span
+									class="res-regularStep"></span>
+							</p>
+							<div
+								style="border: 1px solid #fff; padding: 7px; margin-top: 7px;">
+								<b>※ 유의사항 ※</b><br>위 운임(요금 및 정기권)은 참고용도이며, 실제운임과 상이할 수
+								있습니다. 정확한 운임은 승차권자동발매기에서 확인하시기 바랍니다.
+							</div>
+							<p class="moran">
+								<span class="moranIn"></span>
+							</p>
+						
+						
+						<table class='startEndTime'>
+							<caption>
+								출발시간 도착시간
+							</caption>
+							<thead>
+								<tr>
+									<th>출발</th>
+									<th>도착</th>
+								</tr>
+							</thead>
+							<tbody>
+								<tr>
+									<td class="res-startTime cBlue"></td>
+									<td class="res-endTime cBlue"></td>
+								</tr>
+							</tbody>
+						</table>
+					</div>
+					<div class='responContents'>
+						
+							<div class='etc'>
+								상세 정보 | <span class='res-dayKind'>평일</span> <span
+									class='cBlue res-writeDate'></span> 기준
+							</div>
+						
+						
+						<div class='etc'>
+							<button type="button" class="box-toggle" onclick="">
+								시간 변경
+							</button>
+							<div class='textInputBox time'>
+								<label for="weekTag">요일</label>
+								<div class='textInput'>
+									<select class="select weekTag" id="weekTag">
+										<option value="">선택</option>
+										<option value="1">평일</option>
+										<option value="2">토요일</option>
+										<option value="3">공휴일</option>
+
+									</select>
+								</div>
+								<label for="time-h">시</label>
+								<div class='textInput'>
+									<select class="select time-h" id="time-h">
+										<option value="">선택</option>
+										
+											<option value="00">00</option>
+										
+											<option value="01">01</option>
+										
+											<option value="02">02</option>
+										
+											<option value="03">03</option>
+										
+											<option value="04">04</option>
+										
+											<option value="05">05</option>
+										
+											<option value="06">06</option>
+										
+											<option value="07">07</option>
+										
+											<option value="08">08</option>
+										
+											<option value="09">09</option>
+										
+											<option value="10">10</option>
+										
+											<option value="11">11</option>
+										
+											<option value="12">12</option>
+										
+											<option value="13">13</option>
+										
+											<option value="14">14</option>
+										
+											<option value="15">15</option>
+										
+											<option value="16">16</option>
+										
+											<option value="17">17</option>
+										
+											<option value="18">18</option>
+										
+											<option value="19">19</option>
+										
+											<option value="20">20</option>
+										
+											<option value="21">21</option>
+										
+											<option value="22">22</option>
+										
+											<option value="23">23</option>
+										
+									</select>
+								</div>
+								<label for="time-m">분</label>
+								<div class='textInput'>
+									<select class="select time-m" id="time-m">
+										<option value="">선택</option>
+										
+											<option value="00">00</option>
+										
+											<option value="01">01</option>
+										
+											<option value="02">02</option>
+										
+											<option value="03">03</option>
+										
+											<option value="04">04</option>
+										
+											<option value="05">05</option>
+										
+											<option value="06">06</option>
+										
+											<option value="07">07</option>
+										
+											<option value="08">08</option>
+										
+											<option value="09">09</option>
+										
+											<option value="10">10</option>
+										
+											<option value="11">11</option>
+										
+											<option value="12">12</option>
+										
+											<option value="13">13</option>
+										
+											<option value="14">14</option>
+										
+											<option value="15">15</option>
+										
+											<option value="16">16</option>
+										
+											<option value="17">17</option>
+										
+											<option value="18">18</option>
+										
+											<option value="19">19</option>
+										
+											<option value="20">20</option>
+										
+											<option value="21">21</option>
+										
+											<option value="22">22</option>
+										
+											<option value="23">23</option>
+										
+											<option value="24">24</option>
+										
+											<option value="25">25</option>
+										
+											<option value="26">26</option>
+										
+											<option value="27">27</option>
+										
+											<option value="28">28</option>
+										
+											<option value="29">29</option>
+										
+											<option value="30">30</option>
+										
+											<option value="31">31</option>
+										
+											<option value="32">32</option>
+										
+											<option value="33">33</option>
+										
+											<option value="34">34</option>
+										
+											<option value="35">35</option>
+										
+											<option value="36">36</option>
+										
+											<option value="37">37</option>
+										
+											<option value="38">38</option>
+										
+											<option value="39">39</option>
+										
+											<option value="40">40</option>
+										
+											<option value="41">41</option>
+										
+											<option value="42">42</option>
+										
+											<option value="43">43</option>
+										
+											<option value="44">44</option>
+										
+											<option value="45">45</option>
+										
+											<option value="46">46</option>
+										
+											<option value="47">47</option>
+										
+											<option value="48">48</option>
+										
+											<option value="49">49</option>
+										
+											<option value="50">50</option>
+										
+											<option value="51">51</option>
+										
+											<option value="52">52</option>
+										
+											<option value="53">53</option>
+										
+											<option value="54">54</option>
+										
+											<option value="55">55</option>
+										
+											<option value="56">56</option>
+										
+											<option value="57">57</option>
+										
+											<option value="58">58</option>
+										
+											<option value="59">59</option>
+										
+									</select>
+								</div>
+
+							</div>
+							<script>
+							 function getPrevTime()
+							 {
+							 	var url = "./selectPrevTimeValue.do";
+							 	var data = new Array();
+							 	var data1 = document.getElementById('startStaCode').value;
+							 	var data2 = document.getElementById('inoutTag').value;
+							 	var data3 = document.getElementById('startTime').value;
+							 	var data4 = document.getElementById('fnd_weekTag').value;
+							 	data = {
+							 			startSta : data1,
+							 			inouttag : data2,
+							 			startTime : data3,
+							 			weektag : data4
+							 		};
+							 	var successFn = function(json) {
+							 		//alert(json.timeValue.prevtime.substr(0,4));
+							 		//return json.timeValue.prevtime;
+							 		document.getElementsByName('weekTag')[0].value = document.getElementById('fnd_weekTag');
+							 		//document.getElementsByName('sTime')[0].value = json.timeValue.prevtime.substr(0,4);
+							 		document.getElementsByName('sTime')[0].value = json.timeValue.prevtime;
+							 		//document.getElementById('fnd_timeValue').value = parseInt(json.timeValue.prevtime.substr(0,4),10);
+							 		//document.getElementById('fnd_timeValue').value -= 1; 
+							 		//return json.timeValue.prevtime.substr(0,4);
+							 	};
+
+							 	$.ajax({
+							 		type: 'post',
+							 		cache: false,
+							 		url: url,
+							 		data: data,
+							 		dataType: 'json',
+							 		async: false,
+							 		success: successFn
+							 	});
+							 } 
+							 function getNextTime()
+							 {
+							 	var url = "./selectNextTimeValue.do";
+							 	var data = new Array();
+							 	var data1 = document.getElementById('startStaCode').value;
+							 	var data2 = document.getElementById('inoutTag').value;
+							 	var data3 = document.getElementById('startTime').value;
+							 	var data4 = document.getElementById('fnd_weekTag').value;
+							 	data = {
+							 			startSta : data1,
+							 			inouttag : data2,
+							 			startTime : data3,
+							 			weektag : data4
+							 		};
+							 	var successFn = function(json) {
+							 		//alert(json.timeValue.prevtime.substr(0,4));
+							 		//return json.timeValue.prevtime;
+							 		document.getElementsByName('weekTag')[0].value = document.getElementById('fnd_weekTag');
+							 		//var h_next = json.timeValue.nexttime.substr(0,2);
+							 		//var m_next = json.timeValue.nexttime.substr(2,4);
+							 		//var tmp_m_next = parseInt(m_next)
+							 		//document.getElementsByName('sTime')[0].value = json.timeValue.nexttime.substr(0,4);
+							 		document.getElementsByName('sTime')[0].value = json.timeValue.nexttime;
+							 		//document.getElementById('fnd_timeValue').value = parseInt(json.timeValue.prevtime.substr(0,4),10);
+							 		//document.getElementById('fnd_timeValue').value -= 1; 
+							 		//return json.timeValue.prevtime.substr(0,4);
+							 	};
+
+							 	$.ajax({
+							 		type: 'post',
+							 		cache: false,
+							 		url: url,
+							 		data: data,
+							 		dataType: 'json',
+							 		async: false,
+							 		success: successFn
+							 	});
+							 } 
+							function testGetPrevTime(){
+								//getPrevTime();
+								if(document.getElementById('prevTrainTime').value=='N'){
+									alert('이전 열차정보가 없습니다.');
+									return;
+								}
+								var uidDepar = $.trim($("input[name='departureId']").val());
+								var uidArr = $.trim($("input[name='arrivalId']").val());
+								var uidStop = $.trim($("input[name='stopId']").val());
+								
+								if ( $.trim($("input[name='departureId']").val()) && $.trim($("input[name='arrivalId']").val()) ) {
+									document.getElementsByName('weekTag')[0].value = document.getElementById('fnd_weekTag').value;
+									var weekTag = $("input[name='weekTag']").val();
+									document.getElementsByName('sTime')[0].value=document.getElementById('prevTrainTime').value.substr(0,4);
+									var sTime = $("input[name='sTime']").val();//getPrevTime(); //$("input[name='sTime']").val();
+									//document.getElementsByName('sTime')[0].value=getPrevTime();
+									if (( !weekTag && !sTime)||( weekTag && sTime && sTime.length == 4 )) $("#searchForm").submit();
+								}
+							}
+							
+							function testGetNextTime(){
+								//getNextTime();
+								if(document.getElementById('nextTrainTime').value=='N'){
+									alert('다음 열차정보가 없습니다.');
+									return;
+								}
+								var uidDepar = $.trim($("input[name='departureId']").val());
+								var uidArr = $.trim($("input[name='arrivalId']").val());
+								var uidStop = $.trim($("input[name='stopId']").val());
+								
+								if ( $.trim($("input[name='departureId']").val()) && $.trim($("input[name='arrivalId']").val()) ) {
+									document.getElementsByName('weekTag')[0].value = document.getElementById('fnd_weekTag').value
+									var weekTag = $("input[name='weekTag']").val();
+									document.getElementsByName('sTime')[0].value=document.getElementById('nextTrainTime').value.substr(0,4);
+									var sTime = $("input[name='sTime']").val();//getPrevTime(); //$("input[name='sTime']").val();
+									
+									if (( !weekTag && !sTime)||( weekTag && sTime && sTime.length == 4 )) $("#searchForm").submit();
+								}
+							}
+							</script>
+							<div>
+								<input type="hidden" id="startStaCode" name="startStaCode"
+									value="" /> <input type="hidden" id="prevTrainTime"
+									name="prevTrainTime" value="" /> <input type="hidden"
+									id="nextTrainTime" name="nextTrainTime" value="" /> <input
+									type="hidden" id="inoutTag" name="inoutTag" value="" /> <input
+									type="hidden" id="fnd_weekTag" name="fnd_weekTag" value="" /> <input
+									type="hidden" id="fnd_timeValue" name="fnd_timeValue" value="" />
+								<button type="button"
+									style="background-color: #ccc; padding: 0 20px; height: 26px; font-size: 12px; border-radius: 13px; color: #333; text-shadow: 1px 1px 2px white; cursor: pointer;"
+									onClick="testGetPrevTime();">이전 열차</button>
+								<button type="button"
+									style="background-color: #ccc; padding: 0 20px; height: 26px; font-size: 12px; border-radius: 13px; color: #333; text-shadow: 1px 1px 2px white; cursor: pointer;"
+									onClick="testGetNextTime();">다음 열차</button>
+							</div>
+							<div style="margin-top: 10px; margin-bottom: 20px;">
+								<!-- <a href="#;" onClick="fisrtArrive();"><div style="border:1px solid #fff; margin-right:10px; display:inline-block; width:80px; height:27px; color:#fff; font-size:12px; padding-top:5px; box-sizing:border-box; ">첫차타기</div></a><a href="#;" onClick="lastArrive();"><div style="border:1px solid #fff; display:inline-block; width:80px; height:27px; color:#fff; font-size:12px; padding-top:5px; box-sizing:border-box;">막차타기</div></a> -->
+							</div>
+						</div>
+						<ul id="stopList"></ul>
+
+					</div>
+				</article>
+			</div>
+			<div class='mapWrap'>
+				<div class="subway-map" data-columns="305" data-legendId="legend"
+					data-rows="200" data-cellSize="5" data-textClass="text"
+					data-lineWidth="3" style="width: 100%; height: 100%;">
+					<svg xmlns="http://www.w3.org/2000/svg" version="1.1"
+						aria-hidden="true">
+						<svg xmlns="http://www.w3.org/2000/svg" version="1.1"
+							viewBox="0 0 2440 1600" width="100%">
+							<path
+								d="M 65 305 H 370 V 430 H 500 L 850 780 H 940 V 888 H 1480 L 1560 808 H 1830 L 1910 888 H 2010 L 2090 808 V 620 H 2300 M 940 860 H 850 L 730 740 H 800"
+								fill="none" stroke="#d3effb" stroke-width="23"
+								stroke-linejoin="round" stroke-linecap="round"></path>
+						</svg>
+					</svg>
+					<div id="select-panel">
+						<div class="name-bar">
+							<span class="name"></span> <span class="icon"></span>
+						</div>
+						<div class="button-bar">
+							<button class="button-start">
+								출발
+							</button>
+							<button class="button-stop">
+								경유
+							</button>
+							<button class="button-end">
+								도착
+							</button>
+							<button class="button-time">
+								시간표
+							</button>
+							<button class="button-info">
+								역정보
+							</button>
+
+
+						</div>
+						<div class="dummy"></div>
+					</div>
+					<div class='mapNavigateWrap'>
+						<a href='#' class='plus'
+							title='지하철노선도 확대'></a>
+						<a href='#' class='minus'
+							title='지하철노선도 축소'></a>
+						<a href='#' class='top'
+							title='지하철노선도 위로 이동'></a>
+						<a href='#' class='left'
+							title='지하철노선도 좌측으로 이동'></a>
+						<a href='#' class='right'
+							title='지하철노선도 우측으로 이동'></a>
+						<a href='#' class='bottom'
+							title='지하철노선도 아래로 이동'></a>
+
+					</div>
+				</div>
+
+
+				<article class='window wayInfo' id="wayInfo" aria-live="polite" aria-label="경로탐색 검색결과 팝업창">
+					<div class="popupTitle">
+						<a href='#' class='popupToggle'></a> <a href='#'
+							class='popupClose'
+							onclick='$("#searchReset").click(); return false;' title="닫기"></a>
+						<ul class='root'></ul>
+					</div>
+					
+					<div class='popupContents'>
+						<p class='title'>
+							이용정보
+						</p>
+						<div class='summary'>
+							<ul class='trainOrder'></ul>
+							<table class='timePrice'>
+								<caption>이용정보 제공 테이블로 소요시간, 운임구간, 환승횟수, 요금정보, CO₂, 탄소발자국 지우개 정보를 제공</caption>
+								<colgroup>
+									<col style="width: 50%" />
+									<col />
+								</colgroup>
+								<tr>
+									<th scope="row">소요시간</th>
+									<td><span class="res-totalTime"></span> 분</td>
+								</tr>
+								<tr>
+									<th scope="row">운임구간</th>
+									<td><span class="res-stopCount"></span>구간</td>
+								</tr>
+								<tr>
+									<th scope="row">환승횟수</th>
+									<td><span class="res-transferNum"></span></td>
+								</tr>
+								<tr>
+									<th scope="row" style="vertical-align: top; padding-top: 5px;">요금정보</th>
+									<td>
+											<span class="res-price"></span>
+											<span>원(카드)</span>
+											<br />
+											<span class="res-price2"></span>
+											<span>원(현금)</span>
+										 </td>
+								</tr>
+								<tr>
+									<th scope="row" class="carbonInfo">CO₂</th>
+									<td><span class="res-co2"></span></td>
+								</tr>
+								<tr>
+									<th scope="row" class="carbonInfo">탄소발자국<br/> 지우개</th>
+									<td><span class="res-carbon"></span></td>
+								</tr>
+							</table>
+						</div>
+						<p class='title'>
+							막차 시간표
+						</p>
+						<table class='firstLastTrain'>
+							<caption>막차 시간표 정보 표로 역명 및 평일, 토요일, 공휴일별 시간 정보를 제공하고 있음</caption>
+							<colgroup>
+								<col style="width: 30%" />
+								<col style="width: 20%" />
+								<col />
+							</colgroup>
+							<tr>
+								<th class='mainTitle' scope="col">역명</th>
+								<th class='mainTitle' colspan="2" scope="col">시간</th>
+							</tr>
+							<tr class="added" style="display: none">
+								<td></td>
+								<td></td>
+								<td></td>
+							</tr>
+
+						</table>
+						
+					</div>
+				</article>
+
+				<article class="window stationInfo" id="stationInfo"></article>
+
+				<article class="window trainInfo"></article>
+
+				<div class="ajax-loading">
+					<img src="/common/resources/cyber/img/loading.gif"
+						alt="로딩중 loading" />
+				</div>
+			</div>
+
+		</div>
+		<footer class='footer'>
+			<h4
+				style="position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); clip-path: inset(50%); display: block;">편의시설
+				보기</h4>
+			<h4>
+				편의시설 보기
+			</h4>
+			<ul>
+				<!-- 
+				<li><a href='#' class='btn btn1' data-scheck="11"><span>엘리베이터</span></a></li>
+				<li><a href='#' class='btn btn2' data-scheck="6"><span>휠체어리프트</span></a></li>
+				<li><a href='#' class='btn btn4' data-scheck="8"><span>자전거보관소</span></a></li>
+				<li><a href='#' class='btn btn7' data-scheck="12"><span>기차예매역</span></a></li>
+				<li><a href='#' class='btn btn8' data-scheck="3"><span>문화공간</span></a></li>
+				<li><a href='#' class='btn btn9' data-scheck="5"><span>만남의장소</span></a></li>
+			
+			 -->
+				<li><a href='#' class='btn btn3' data-scheck="7"><span>환승주차장</span></a></li>
+				<li><a href='#' class='btn btn5' data-scheck="9"><span>무인민원발급기</span></a></li>
+				<li><a href='#' class='btn btn6' data-scheck="10"><span>환전키오스크</span></a></li>
+				<li><a href='#' class='btn btn7' data-scheck="12"><span>T-러기지</span></a></li>
+				<li class='lastChild'><a href='#' class='btn btn10'
+					data-scheck="13"><span>유아수유실</span></a></li>
+			</ul>
+			<div class="conveText"
+				style="position: absolute; width: 1px; height: 1px; margin: -1px; onverflow: hidden; clip: rect(0, 0, 0, 0); clip-path: inset(50%);">
+			</div>
+		</footer>
+	</section>
+	<script type="text/javascript">
+	// line.js를 이용한 데이터 > 엘리먼트화 및 정렬/파싱
+	var pageAction = "";
+	var $map = $(".subway-map").eq(0);
+	var $icons = $(".mapInfo");
+	var $panel = $("#select-panel");
+	var stations = {}, allStations = {}, names = {};
+	window.lines = lines;
+	$.each(lines, function (no, e) {
+		e["attr"]["data-indicator-text"] = e["attr"]["data-indicator-text"];
+		var $ul = $("<ul/>").attr(e["attr"]).attr("data-line-id", no);
+		for( var i in e["stations"] ) {
+			var station = e["stations"][i];
+			if ( typeof(station) == "object" ) {
+				var $li = $("<li/>");
+				for ( var a in station ) {
+					var attr = station[a];
+					if ( a == "data-coords" || a == "data-moveTo") {
+						var arr = attr.split(",");
+						attr = String(Number(arr[0]))+","+String(Number(arr[1]));
+						//station[a] = attr;
+					}
+					$li.attr(a, attr);
+				}
+				
+				if ( station["station-nm"] ) {
+					var uid = station["data-uid"];
+					var stationId = station["station-cd"];
+					var icon = $icons.find("li[data-line-id='"+no+"']").children("a").children("img").clone().wrap("<div/>").parent().html();
+					var line = $icons.find("li[data-line-id='"+no+"']").children("a").children("span").clone().wrap("<div/>").parent().html();
+					icon = icon + line;
+					var oName = (station["station-nm"]).replace(/\s/g, "");
+					var path ="kr";
+					if(path == 'en'){
+						switch(oName){
+							case '마곡선착장' : station["station-nm"] = "Magok Wharf"; break;
+							case '망원선착장' : station["station-nm"] = "Mangwon Wharf"; break;
+							case '여의도선착장' : station["station-nm"] = "Yeouido Wharf"; break;
+							case '압구정선착장' : station["station-nm"] = "Apgujeong Wharf"; break;
+							case '옥수선착장' : station["station-nm"] = "Oksu Wharf"; break;
+							case '뚝섬선착장' : station["station-nm"] = "Ttukseom Wharf"; break;
+							case '잠실선착장' : station["station-nm"] = "Jamsil Wharf"; break;
+						}
+					}
+					var sName = station["sub-nm"] ? ("("+station["sub-nm"]+")").replace(/\s/g, ""):"";
+					var name = oName;
+					if ( sName ) name += sName
+					if ( stations[uid] ) {stations[uid].icon += icon; }
+					else {
+						stations[uid] = { uid:uid, name:name, oName:oName, sName:sName, icon:icon, lineId:no }
+					}
+					allStations[stationId] = { uid:uid, name:name, oName:oName, sName:sName, lineId:no }
+					
+					if ( names[no] ) names[no] = names[no] + ", " + oName;
+					else names[no] = oName; 
+				}
+				
+				$li.text( station["station-nm"] );
+				$ul.append($li);
+			}
+		}
+		$map.append($ul);
+		
+	});
+	
+	if (!$.isEmptyObject(names)) {
+		for ( var i in names ) {
+			$icons.find("li[data-line-id='"+i+"']").children(".mapInfoText").text( names[i] );
+		}
+	}
+	
+	// 노선도 생성
+	var clickedStation = null;
+	$(".subway-map").subwayMap({ 
+		debug: false,
+		grid:false,
+		gridNumbers:false,
+		labelFontSize:"9",
+		lang:"ko",
+		labelLetterSpacing:"-1",
+		moveStep:5,
+		onStationClick : function ( e ) {
+			clickedStation = { ob:this, e:e };
+			
+		},
+		onMouseWheel:function() {
+			$("#select-panel").hide();
+		},
+		/* onMouseDown:function(e) {
+			if ( e.target.tagName.toLowerCase() != "button" ) $("#select-panel").hide();
+		}, */
+		onClick:function() {
+			if ( clickedStation ) {
+				ob = clickedStation.ob;
+				e = clickedStation.e;
+				
+				if ( ob.style.opacity && ob.style.opacity != "1" ) return;
+				
+				var $el = $(".subway-map");
+				
+				var pw = $panel.width(), ph = $panel.height();
+				var obPos = $(ob).offset();
+				var elPos = $el.offset();
+				var left = obPos.left - elPos.left - pw/2, top = obPos.top - elPos.top - ph - 30;
+				
+				var mw = $el.width();
+				
+				left = left < 20 ? 20 : left+pw+20 > mw ? mw-pw-20 : left ;
+				top = top < 20 ? 20 : top;
+				
+				var uid = ob.getAttribute("uid");
+				
+				////////////////////////////////////
+				///////// 김포라인 클릭금지/////////
+				////////////////////////////////////
+				/*
+				if(uid == '4928' || uid == '4927' || uid == '4926' || uid == '4925' || uid == '4924' || uid == '4923' || uid == '4922' || uid == '4921' || uid == '4920'){
+					var gimpoConfirm = confirm('김포 도시철도의 역 정보 및 열차시각은 운영사 홈페이지를 통해 제공하고 있습니다. 이동하시겠습니까?');
+					if(gimpoConfirm){
+						clickedStation = null;
+						window.open("http://www.gimpogoldline.com/?page_id=489", "_blank");
+						return false;
+					}else{
+						clickedStation = null;
+						return false;
+					}
+				}
+				*/
+				/*
+				if(uid == '2563' || uid == '2564') {
+					alert("5호선 하남연장 구간의 경로탐색 및 시간표 제공을 준비중입니다.\n8월 14일부터 제공예정이며 이용에 불편을 드려 죄송합니다.");
+					return false;
+				}
+				*/
+				////////////////////////////////////
+				
+				////////////////////////////////////
+				///////// 한강버스 클릭금지/////////
+				////////////////////////////////////
+				if(uid == '10001' || uid == '10002' || uid == '10003' || uid == '10004'
+					 || uid == '10005' || uid == '10006' || uid == '10007') {
+					return false;
+				}
+				
+				$panel.find(".name").text( stations[uid].name );
+				$panel.find(".icon").empty().html( stations[uid].icon );
+				
+				$panel.data("uid", uid).css( { left: (left+$el.scrollLeft()).toFixed(0) + "px", top: (top+$el.scrollTop()).toFixed(0) + "px" }).show(1, function () {
+					$(".button-start").focus();
+				});//;
+				//$panel.find("a:first-child").focus();
+				//$panel.find("button:first-child").focus();
+				var dummyX = Math.abs(obPos.left - elPos.left - left - 1);
+				dummyX = dummyX > (pw - 20) ? (pw - 20) : dummyX < 20 ? 20 : dummyX;
+				$panel.find(".dummy").css("left", dummyX + "px");
+				
+				clickedStation = null;
+			} else {
+				$("#select-panel").hide();
+			}
+			return false;
+			
+			
+		}
+	});
+	
+	// 역명 입력란 인스턴트 검색 적용
+	if ( stations ) {
+		var $ul = $("<ul/>").addClass("items");
+		for ( var uid in stations ) {
+			var station = stations[uid];
+			$("<li/>").attr({
+				"uid": uid,
+				"oName" : station.oName,
+				"sName" : station.sName
+			})
+			.addClass("item")
+			.append( 
+					$("<a href='#'/>").append( $("<span/>").addClass("item-name").text(station.oName) )
+								.append( $("<span/>").addClass("item-icon").append(station.icon) )
+			)
+			.appendTo( $ul );
+		}
+		$(".moSearchBox").find(".instant")
+		.append( $ul.clone() );
+		
+		$("#stationSearchBox").find(".instant").find("input")
+		.after( $ul.clone() );
+		
+		$("#stationSearchBox").find(".instant")
+		.on("keydown", "input", function (e) {
+			if (e.keyCode == 13 || e.keyCode == 9) {
+				var $this = $(this);
+				var $on = $this.parent().children(".items").children(".on").eq(0);
+				if ( $on.length > 0 ) {
+					if (e.keyCode != 9) $on.click();
+				} else $this.val("");
+			}
+		})
+		.on("click", "button", function () {
+			var $this = $(this);
+			var uid = $this.data("uid");
+			if ( !uid ) uid = $this.prev(".items").children(".on").eq(0).attr("uid");
+			if ( uid ) {
+				$this.prev().prev("input").val("").blur().parent().removeClass("on");
+				closeRightMenu();
+				$.fancybox.close();
+				$.fn.subwayMap("moveToStation", uid);
+				if ( !window.pageAction ) {
+					$(".M"+uid).click();
+				} else {
+					$("article.stationInfo").load("/kr/getStationInfo.do?stationId="+uid+"&action="+window.pageAction, function () {
+						$("article.stationInfo").show();
+					});
+					window.pageAction = "";
+				}
+			} 
+		});
+		
+		$(".items").parent()
+		.on("blur", "input", function (e) {
+			$map.css("min-height", "");
+		})
+		.on("focus click", "input", function (e) {
+			//initLine();
+			//initStation();
+			$map.css("min-height", $map.height() + "px");
+			
+			var $this = $(this);
+			var $parent = $this.parent();
+			if ( !$parent.hasClass("on") ) {
+				$parent.parent().find(".on").removeClass("on");
+				$parent.addClass("on");
+			}
+		})
+		.on("keydown", "input", function (e) {
+			if ( e.keyCode == 9 ) {
+				var $this = $(this);
+				var $hidden = $this.hasClass("station-name") && $("input[name='"+$this.attr("data-hiddenname")+"']").length > 0 ? $("input[name='"+$this.attr("data-hiddenname")+"']") : null;
+				if ( $hidden ) {
+					if ( !$hidden.val() ) $this.val("");
+					else if ( $hidden.val() != $this.attr("uid") ) {
+						$hidden.val("");
+						$this.val("");
+					}
+				}
+			}
+			if ( [37,38,39,40,107,109].indexOf(e.keyCode) > -1 ) e.stopPropagation();
+		})
+		.on("keyup", "input", function (e) {
+			var $this = $(this);
+			var $parent = $this.parent();
+			if ( !$parent.hasClass("on") ) {
+				$parent.parent().find(".on").removeClass("on");
+				$parent.addClass("on");
+			}
+			var v = $this.val();
+			if ( !v ) {
+				$parent.children(".items").children(".on").removeClass("on");
+			} else {
+				v = v.toLowerCase();
+				var $on = $parent.children(".items").children(".on").eq(0);
+				var $hidden = $this.hasClass("station-name") && $("input[name='"+$this.attr("data-hiddenname")+"']").length > 0 ? $("input[name='"+$this.attr("data-hiddenname")+"']") : null;
+				if (e.keyCode == 40 && $on.length > 0) {
+					$on.focus();
+					return false;
+				}
+				else if ( e.keyCode == 13 ) {
+					/* if ($on.length > 0) $on.focus().click();
+					else {
+						if ( $hidden ) $hidden.val("");
+						$this.val("");
+					} */
+					return false;
+				}
+				else if ( e.keyCode == 27 ) {
+					$parent.children(".items").children(".on").removeClass("on");
+					if ( $hidden ) $hidden.val("");
+					$this.val("").blur();
+					return false;
+				}
+				
+				
+				$parent.children(".items").children().each(function() {
+					var $li = $(this);
+					var name = ($li.attr("oName")||"").toLowerCase();
+					if ( name.indexOf(v) == 0 ) $li.addClass("on");
+					else $li.removeClass("on");
+				});
+				if ($parent.children(".items").children(".on").eq(0).length == 0) $this.attr("uid", "");
+				
+			}
+		})
+		.on("focus click keyup", ".item", function (e) {
+			var $this = $(this);
+			if ( e.type == "keyup" && e.keyCode != 13 ) {
+				if (e.keyCode == 38 || e.keyCode == 40) {
+					var $ons = $this.parent().children(".on");
+					var i = $ons.index( $this );
+					if ( e.keyCode == 38 && i > 0 ) $ons.eq(i-1).focus();
+					else if ( e.keyCode == 40 ) $ons.eq(i+1).focus();
+				} else if ( e.keyCode == 27 ) {
+					$.fancybox.close();
+				}
+				return false;
+			}
+			
+			//웹접근성
+			if (e.type == "focusin") {
+				//console.log(".item focusin");
+				return false;
+			}
+			
+			var uid = $this.attr("uid")
+			var name = $this.attr("oName")+$this.attr("sName");
+			var $input = $this.parents(".instant").children("input");
+			$input.val(name);
+			if ( $input.hasClass("station-name") ) {
+				$("input[name='"+$input.attr("data-hiddenname")+"']").val(uid);
+				$.fn.subwayMap( $input.attr("data-markername"), uid);
+				$input.attr("uid", uid);
+				if ( e.type == "keyup" || e.type == "click" ) {
+					$input.parent().removeClass("on");
+					$.fn.subwayMap("moveToStation", uid);
+// 					sendQuery();
+				}
+			}
+			else {
+				$input.next("button").data("uid",uid);
+				if ( e.type == "keyup" || e.type == "click" ) {
+					$input.parent().removeClass("on");
+					$("#stationSearchBoxButton").click();
+					$input.next("button").click();
+				}
+			}
+			
+			return false;
+		})
+		.on("click focusin", function (e) {
+			e.stopPropagation();
+			e.preventDefault();
+			return false;
+		});
+		
+		
+		$("body").on("click focusin", function (e) {
+			$(".moSearchBox")
+			.find(".instant").each(function () {
+				var $this = $(this);
+				if ( $(this).hasClass("on") ) {
+					$this.removeClass("on")
+					var $on = $this.children(".items").children(".on").eq(0);
+					if ( $on.length > 0 ) $on.click();
+					else {
+						var $input = $this.children("input");
+						$("input[name='"+$input.attr("data-hiddenname")+"']").val("");
+						$.fn.subwayMap( $input.attr("data-markername") );
+						$input.val("");
+					}
+				}
+			})
+		});
+		
+	}
+	
+	$panel.on("click touchstart", ".button-start", function (e) {
+		$("#select-panel").hide();
+		var uid = $panel.data("uid");
+		if ( !uid || uid == $.trim($("input[name='arrivalId']").val()) || uid == $.trim($("input[name='stopId']").val()) ) {
+			alert("출발역을 잘못 선택하셨습니다.");
+			return false;
+		}
+		
+// 		if(uid == '0011' || uid =='9000' || uid == '9001' ){
+// 			gtxAMessage();
+// 			return;
+// 		}
+		
+		$.fn.subwayMap("setMarkerStart", uid);
+
+		$("#start-name").val( stations[uid].name );
+		$("input[name='departureId']").val( uid );
+		sendQuery();
+	}).on("click touchstart", ".button-stop", function (e) {
+		$("#select-panel").hide();
+		var uid = $panel.data("uid");
+		if ( !uid || uid == $.trim($("input[name='arrivalId']").val()) || uid == $.trim($("input[name='departureId']").val()) ) {
+			alert("경유역을 잘못 선택하셨습니다.");
+			return false;
+		}
+		
+// 		if(uid == '0011' || uid =='9000' || uid == '9001' ){
+// 			gtxAMessage();
+// 			return;
+// 		}
+		
+		$.fn.subwayMap("setMarkerStop", uid);
+		$("#stop-name").val( stations[uid].name );
+		$("input[name='stopId']").val( uid );
+		sendQuery();
+	}).on("click touchstart", ".button-end", function (e) {
+		$("#select-panel").hide();
+		var uid = $panel.data("uid");
+		if ( !uid || uid == $.trim($("input[name='stopId']").val()) || uid == $.trim($("input[name='departureId']").val()) ) {
+			alert("도착역을 잘못 선택하셨습니다.");
+			return false;
+		}
+		
+// 		if(uid == '0011' || uid =='9000' || uid == '9001' ){
+// 			gtxAMessage();
+// 			return;
+// 		}
+		
+		$.fn.subwayMap("setMarkerEnd", uid);
+		$("#end-name").val( stations[uid].name );
+		$("input[name='arrivalId']").val( uid );
+		sendQuery();
+	}).on("click touchstart", ".button-info", function (e) {
+		$("#select-panel").hide();
+		var uid = $panel.data("uid");
+		if(uid == '3118'){
+			uid='3761';
+		}
+		$("article.stationInfo").load("/kr/getStationInfo.do?action=info&stationId="+uid, function () {
+			$(".stationInfo").show();
+		});
+	}).on("click touchstart", ".button-time", function (e) {
+		$("#select-panel").hide();
+		var uid = $panel.data("uid");
+		$("article.stationInfo").load("/kr/getStationInfo.do?action=time&stationId="+uid, function () {
+			$(".stationInfo").show();
+		});
+	});
+	
+	function gtxAMessage(){
+		//window.open('/kr/getGtxAPopup.do','','width=520,height=250,scrollbars=yes,resizable=no');
+		alert("GTX-A 노선은 지하철 간 환승체계 미적용으로 경로검색을 제공하지 않습니다.");
+	} 
+	
+	//노선별 보기 이벤트핸들러
+	$(".mapInfo").on("click keypress", "li", function(e) {
+		if ( e.type == "keypress" && e.keyCode != 13 && e.keyCode != 32 ) return false;
+		var $this = $(this);
+		var $parent = $(this).parent();
+		var lineId = $this.attr("data-line-id");
+		clearQuery();
+		if ( $this.hasClass("on") ) {
+			$.fn.subwayMap("hideLine", lineId);
+			$this.removeClass("on");
+			if ( $parent.children(".on").length == 0 ) {
+				$parent.removeClass("on").children(".on").removeClass("on");
+				$.fn.subwayMap("showLine");
+			}
+
+			var aTitle = $this.find("a").attr("title");
+			aTitle = aTitle.replace(" 선택됨", "");
+			$this.find("a").attr("title", aTitle);
+		}
+		else {
+			initStation();
+			if ( !$parent.hasClass("on") ) {
+				$parent.addClass("on");
+				$.fn.subwayMap("hideLine");
+			}
+			$this.addClass("on")
+			$.fn.subwayMap("showLine", lineId);
+			closeRightMenu();
+			
+			var aTitle = $this.find("a").attr("title"); 
+			$this.find("a").attr("title", aTitle+" 선택됨");
+			
+		}
+	});
+	
+	String.prototype.toCurrency = function() {
+		var step = this.length % 3;
+		var res = "";
+		for ( var i = 0; i < this.length; i++ ) {
+			if ( i == step ) {
+				if (i > 0 && i ) res += ","
+				step += 3
+			}
+			res += this.charAt(i);
+		}
+		return res;
+	};
+	String.prototype.toTime = function() {
+		var res = "";
+		if ( this.length > 3 ) {
+			res = this.substring(0,2) + ":" + this.substring(2,4);
+		} 
+		return res;
+	};
+	String.prototype.toDayKind = function() {
+		var res = "";
+		if ( this == "WEEKDAY" ) res = "평일";
+		else if ( this == "SATURDAY" ) res = "토요일";
+		else if ( this == "SUNDAY" ) res = "공휴일";
+//  		else if ( this == "HOLIDAY" ) res = "추석연휴";
+		return res;
+	};
+	String.prototype.toWeekTag = function() {
+		var res = "";
+		if ( this == "WEEKDAY" ) res = "1";
+		else if ( this == "SATURDAY" ) res = "2";
+		else if ( this == "SUNDAY" ) res = "3";
+		else if ( this == "HOLIDAY" ) res = "4";
+		return res;
+	};
+	String.prototype.toLineId = function() {
+		var cases = {};
+		cases["kong"] = "A";
+		cases["in2"] = "I2";
+		cases["in"] = "I";
+		cases["suin"] = "SU";
+		cases["kyung"] = "K";
+		cases["chun"] = "G";
+		cases["ujb"] = "U";
+		cases["bun"] = "B";
+		cases["sinbun"] = "S";
+		cases["yongin"] = "E";
+		cases["kyeongkang"] = "KK";
+		cases["우이신설경전철"] = "W";
+		cases["서해선"] = "SH";
+		cases["김포도시철도"] = "KP";
+		cases["신림선"] = "SL";
+		cases["GTX-A"] = "GA";
+		return cases[this]||this;
+
+	}
+	String.prototype.toLineName = function() {
+		var cases = {};
+		
+		cases["1"] = "1호선";
+		cases["2"] = "2호선";
+		cases["3"] = "3호선";
+		cases["4"] = "4호선";
+		cases["5"] = "5호선";
+		cases["6"] = "6호선";
+		cases["7"] = "7호선";
+		cases["8"] = "8호선";
+		cases["9"] = "9호선";
+		cases["kong"] = "공항철도";
+		cases["in2"] = "인천2호선";
+		cases["in"] = "인천1호선";
+		cases["suin"] = "수인분당선";
+		cases["kyung"] = "경의중앙선";
+		cases["chun"] = "경춘선";
+		cases["ujb"] = "의정부경전철";
+		cases["bun"] = "분당선";
+		cases["sinbun"] = "신분당선";
+		cases["yongin"] = "용인경전철";
+		cases["kyeongkang"] = "경강선";
+		
+		
+		return cases[this]||this;
+	};
+	String.prototype.toLineEnName = function() {
+		var cases = {};
+		cases["1"] = "Line1";
+		cases["2"] = "Line2";
+		cases["3"] = "Line3";
+		cases["4"] = "Line4";
+		cases["5"] = "Line5";
+		cases["6"] = "Line6";
+		cases["7"] = "Line7";
+		cases["8"] = "Line8";
+		cases["9"] = "Line9";
+		cases["kong"] = "Airport Railroad";
+		cases["in2"] = "Incheon2";
+		cases["in"] = "Incheon1";
+		cases["suin"] = "Suin-Bundang";
+		cases["kyung"] = "Gyeongui-Joungang";
+		cases["chun"] = "GyeongChun";
+		cases["ujb"] = "Uijeongbu Lrt";
+		cases["bun"] = "Bundang";
+		cases["sinbun"] = "Sinbundang";
+		cases["yongin"] = "Everline";
+		cases["kyeongkang"] = "Gyeonggang";
+		cases["우이신설경전철"] = "Wooe-Sinseul Lrt";
+		cases["서해선"] = "Seohae Line";
+		cases["김포도시철도"] = "Gimpo Lrt";
+		cases["신림선"] = "Sillim Lrt";
+		return cases[this]||this;
+	};
+	function sendQuery () {
+		//////////// 김포철도//////////////
+		var uidDepar = $.trim($("input[name='departureId']").val());
+		var uidArr = $.trim($("input[name='arrivalId']").val());
+		var uidStop = $.trim($("input[name='stopId']").val());
+		/*
+		if(uidDepar == '2563' ||uidDepar == '2564' ||uidArr == '2563' ||uidArr == '2564' ||uidStop == '2563' ||uidStop == '2564' ) {
+			alert("5호선 하남연장 구간의 경로탐색 및 시간표 제공을 준비중입니다.\n8월 14일부터 제공예정이며 이용에 불편을 드려 죄송합니다.");
+			return false;
+		}
+		*/
+		/*
+		if(uidDepar == '4928' 
+			|| uidDepar == '4927' 
+			|| uidDepar == '4926' 
+			|| uidDepar == '4925' 
+			|| uidDepar == '4924' 
+			|| uidDepar == '4923' 
+			|| uidDepar == '4922' 
+			|| uidDepar == '4921' 
+			|| uidDepar == '4920'
+			|| uidArr == '4928' 
+			|| uidArr == '4927' 
+			|| uidArr == '4926' 
+			|| uidArr == '4925' 
+			|| uidArr == '4924' 
+			|| uidArr == '4923' 
+			|| uidArr == '4922' 
+			|| uidArr == '4921' 
+			|| uidArr == '4920'
+			|| uidStop == '4928' 
+			|| uidStop == '4927' 
+			|| uidStop == '4926' 
+			|| uidStop == '4925' 
+			|| uidStop == '4924' 
+			|| uidStop == '4923' 
+			|| uidStop == '4922' 
+			|| uidStop == '4921' 
+			|| uidStop == '4920'
+			){
+			var gimpoConfirm = confirm('김포 도시철도의 역 정보 및 열차시각은 운영사 홈페이지를 통해 제공하고 있습니다. 이동하시겠습니까?');
+			if(gimpoConfirm){
+				clickedStation = null;
+				window.open("http://www.gimpogoldline.com ", "_blank");
+				return false;
+			}else{
+				clickedStation = null;
+				return false;
+			}
+		}
+		*/
+		////////////////////////////////////
+		if ( $.trim($("input[name='departureId']").val()) && $.trim($("input[name='arrivalId']").val()) ) {
+			var weekTag = $("input[name='weekTag']").val();
+			var sTime = $("input[name='sTime']").val();
+			if (( !weekTag && !sTime)||( weekTag && sTime && sTime.length == 4 )) $("#searchForm").submit();
+		}
+	}
+	
+	function clearQuery () {
+		$("#searchForm").find("input[name!='sKind']").val("");
+		$("select.select").val("");
+		$.fn.subwayMap("setMarkerStart");
+		$.fn.subwayMap("setMarkerStop");
+		$.fn.subwayMap("setMarkerEnd");
+		$(".responseWrap").removeClass("on");
+		$(".wayInfo").hide();
+	}
+	
+	function initStation ( force ) {
+		if ( $(".footer").find(".on").length > 0 || force ) {
+			$(".footer").find(".on").removeClass("on");
+			$.fn.subwayMap("showStation");
+		}
+	}
+	
+	function initLine( force ) {
+		if ( $(".mapInfo").find(".on").length > 0 || force ) {
+			$(".mapInfo").find(".on").removeClass("on");
+			$.fn.subwayMap("showLine");
+		}
+	}
+	////////////////////////////////////////////////////// 광명역구분 함수 / 초로 변환해주는 함수 / 시간으로 변환해 주는 함수 EX) 131000
+	function isGwangmyung(endStationCode){
+		var gwangmyung = false;
+		if(endStationCode == "1750"){
+			gwangmyung = true
+		} 
+		return gwangmyung
+	}
+	function transeSecond(time){
+		var returnValue = 0;
+		var sTime =  (time.substring(0,2) * 60) * 60;
+		var sMinute = (time.substring(2,4)) * 60;
+		var sSec = time.substring(4,6);
+		returnValue = Number(sTime) + Number(sMinute) + Number(sSec);
+		return returnValue;
+	}
+	
+	function humanReadable(seconds) {
+		  var pad = function(x) { return (x < 10) ? "0"+x : x; }
+		  var value = pad(parseInt(seconds / (60*60))) + "" +pad(parseInt(seconds / 60 % 60)) + "" + pad(seconds % 60);
+		  return value;
+	}
+	//////////////////////////////////////////////////////
+	
+	$("#searchForm").ajaxForm({
+		dataType : "xml",
+		beforeSubmit : function () {
+			var res = true;
+			if ( !$.trim($("input[name='departureId']").val()) || !$.trim($("input[name='arrivalId']").val()) ) {
+				//alert("출발역과 도착역을 정확히 입력해 주십시오.");
+				res = false;
+			}
+			return res;
+		},
+		success : function ( xml ) {
+			if(xml == null)
+				alert('경로 정보를 찾을 수 없습니다.');
+			else if ( xml ) {
+				
+				if($(xml).find("endTrain").text() == 'TRUE')
+					alert('운행 중인 열차가 없어 첫차 운행 시각 기준으로 안내합니다.');
+				
+				if (window.innerWidth <= 1024) $(".moSearchBox").hide();
+				$("#select-panel").hide();
+				
+				var $xml = $(xml);
+				var $svg = $("svg");
+				var nodes = [];
+
+				if($xml.find("dayKind").text() == "WEEKDAY")
+					document.getElementById('fnd_weekTag').value = 1;
+				else if($xml.find("dayKind").text() == "HOLIDAY")
+					document.getElementById('fnd_weekTag').value = 4;
+				else
+					document.getElementById('fnd_weekTag').value = 2;
+				
+				var pTT = $xml.find("prevTime").text();
+				var nTT = $xml.find("nextTime").text();
+				
+				$('#prevTrainTime').attr('value', $xml.find("prevTime").text());
+				$('#nextTrainTime').attr('value', $xml.find("nextTime").text());
+				//document.getElementById('prevTrainTime').value = pTT;
+				
+				//document.getElementById('nextTrainTime').value = nTT;
+				
+				$xml.find("pathList").each(function(index,item) {
+					var $item = $(item);
+					if (index == 0){
+						nodes.push( $item.find("startStationCode").text() );
+						document.getElementById('startStaCode').value = $item.find('startStationCode').text();
+						if($item.find("upDown").text() == "UP")
+							document.getElementById('inoutTag').value = 1;
+													
+						else
+							document.getElementById('inoutTag').value = 2;
+						//document.getElementById('startTime').value = $item.find("startTime").text();
+							
+					}
+					nodes.push( $item.find("endStationCode").text() );
+				});
+				//////////////////////////////////////////////////도착지가 광명인지 여부
+				var idx = 0;
+				var tidx = 0
+				var tpathYn = false;
+				var startCode = $xml.find("startStationCode").text();
+				var endCode = $xml.find("route > endStationCode").text();
+				var gwangmyungYN = isGwangmyung(endCode);
+				function isDoksanYn(){
+					var isDoksan = false;
+					var endStationName = '';
+					var startStationName = '';
+					$xml.find("pathList").each(function(index,item) {
+						var $item = $(item);
+						endStationName = $item.find("endStationName").text();
+						startStationName = $item.find("startStationName").text();
+						if(endStationName == '금천구청' && startStationName =='독산'){
+							isDoksan = true;
+						}
+					});
+					return isDoksan;
+				}
+				///////////////////////////////////////////////////  
+				
+				//////////////////////////////////////////광명행 열차 시간표
+				var list = new Array();
+				
+					list.push("[호선=null;역코드=1006;상/하선=2;주말코드=1;열차번호=K7001;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=000000;출발시간=053100;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1006;상/하선=2;주말코드=1;열차번호=K7003;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=000000;출발시간=062100;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1006;상/하선=2;주말코드=1;열차번호=K7005;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=000000;출발시간=071900;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1006;상/하선=2;주말코드=1;열차번호=K7007;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=000000;출발시간=082700;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1006;상/하선=2;주말코드=1;열차번호=K7009;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=000000;출발시간=091100;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1006;상/하선=2;주말코드=1;열차번호=K7011;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=000000;출발시간=101000;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1006;상/하선=2;주말코드=1;열차번호=K7013;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=000000;출발시간=110100;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1006;상/하선=2;주말코드=1;열차번호=K7015;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=000000;출발시간=120100;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1006;상/하선=2;주말코드=1;열차번호=K7017;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=000000;출발시간=123100;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1006;상/하선=2;주말코드=1;열차번호=K7019;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=000000;출발시간=134100;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1006;상/하선=2;주말코드=1;열차번호=K7021;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=000000;출발시간=142100;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1006;상/하선=2;주말코드=1;열차번호=K7023;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=000000;출발시간=151500;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1006;상/하선=2;주말코드=1;열차번호=K7025;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=000000;출발시간=160900;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1006;상/하선=2;주말코드=1;열차번호=K7027;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=000000;출발시간=170200;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1006;상/하선=2;주말코드=1;열차번호=K7029;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=000000;출발시간=181800;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1006;상/하선=2;주말코드=1;열차번호=K7031;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=000000;출발시간=191100;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1006;상/하선=2;주말코드=1;열차번호=K7033;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=000000;출발시간=201600;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1006;상/하선=2;주말코드=1;열차번호=K7035;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=000000;출발시간=210000;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1006;상/하선=2;주말코드=1;열차번호=K7037;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=000000;출발시간=214900;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1006;상/하선=2;주말코드=1;열차번호=K7039;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=000000;출발시간=223100;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1007;상/하선=2;주말코드=1;열차번호=K7001;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=053300;출발시간=053330;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1007;상/하선=2;주말코드=1;열차번호=K7003;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=062300;출발시간=062330;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1007;상/하선=2;주말코드=1;열차번호=K7005;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=072100;출발시간=072130;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1007;상/하선=2;주말코드=1;열차번호=K7007;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=082900;출발시간=082930;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1007;상/하선=2;주말코드=1;열차번호=K7009;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=091300;출발시간=091330;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1007;상/하선=2;주말코드=1;열차번호=K7011;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=101200;출발시간=101230;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1007;상/하선=2;주말코드=1;열차번호=K7013;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=110300;출발시간=110330;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1007;상/하선=2;주말코드=1;열차번호=K7015;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=120300;출발시간=120330;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1007;상/하선=2;주말코드=1;열차번호=K7017;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=123300;출발시간=123330;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1007;상/하선=2;주말코드=1;열차번호=K7019;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=134300;출발시간=134330;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1007;상/하선=2;주말코드=1;열차번호=K7021;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=142300;출발시간=142330;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1007;상/하선=2;주말코드=1;열차번호=K7023;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=151700;출발시간=151730;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1007;상/하선=2;주말코드=1;열차번호=K7025;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=161100;출발시간=161130;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1007;상/하선=2;주말코드=1;열차번호=K7027;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=170400;출발시간=170430;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1007;상/하선=2;주말코드=1;열차번호=K7029;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=182000;출발시간=182030;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1007;상/하선=2;주말코드=1;열차번호=K7031;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=191300;출발시간=191330;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1007;상/하선=2;주말코드=1;열차번호=K7033;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=201800;출발시간=201830;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1007;상/하선=2;주말코드=1;열차번호=K7035;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=210200;출발시간=210230;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1007;상/하선=2;주말코드=1;열차번호=K7037;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=215100;출발시간=215130;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1007;상/하선=2;주말코드=1;열차번호=K7039;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=223300;출발시간=223330;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1701;상/하선=2;주말코드=1;열차번호=K7001;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=053530;출발시간=053630;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1701;상/하선=2;주말코드=1;열차번호=K7003;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=062530;출발시간=062630;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1701;상/하선=2;주말코드=1;열차번호=K7005;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=072330;출발시간=072430;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1701;상/하선=2;주말코드=1;열차번호=K7007;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=083130;출발시간=083230;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1701;상/하선=2;주말코드=1;열차번호=K7009;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=091530;출발시간=091630;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1701;상/하선=2;주말코드=1;열차번호=K7011;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=101430;출발시간=101530;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1701;상/하선=2;주말코드=1;열차번호=K7013;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=110530;출발시간=110630;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1701;상/하선=2;주말코드=1;열차번호=K7015;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=120530;출발시간=120630;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1701;상/하선=2;주말코드=1;열차번호=K7017;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=123530;출발시간=123630;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1701;상/하선=2;주말코드=1;열차번호=K7019;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=134530;출발시간=134630;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1701;상/하선=2;주말코드=1;열차번호=K7021;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=142530;출발시간=142700;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1701;상/하선=2;주말코드=1;열차번호=K7023;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=151930;출발시간=152030;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1701;상/하선=2;주말코드=1;열차번호=K7025;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=161330;출발시간=161430;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1701;상/하선=2;주말코드=1;열차번호=K7027;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=170630;출발시간=170730;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1701;상/하선=2;주말코드=1;열차번호=K7029;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=182230;출발시간=182330;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1701;상/하선=2;주말코드=1;열차번호=K7031;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=191530;출발시간=191630;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1701;상/하선=2;주말코드=1;열차번호=K7033;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=202030;출발시간=202130;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1701;상/하선=2;주말코드=1;열차번호=K7035;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=210430;출발시간=210530;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1701;상/하선=2;주말코드=1;열차번호=K7037;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=215330;출발시간=215430;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1701;상/하선=2;주말코드=1;열차번호=K7039;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=223530;출발시간=223630;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1702;상/하선=2;주말코드=1;열차번호=K7001;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=054030;출발시간=054100;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1702;상/하선=2;주말코드=1;열차번호=K7003;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=063030;출발시간=063100;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1702;상/하선=2;주말코드=1;열차번호=K7005;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=072830;출발시간=072900;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1702;상/하선=2;주말코드=1;열차번호=K7007;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=083630;출발시간=083700;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1702;상/하선=2;주말코드=1;열차번호=K7009;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=092030;출발시간=092100;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1702;상/하선=2;주말코드=1;열차번호=K7011;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=101930;출발시간=102000;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1702;상/하선=2;주말코드=1;열차번호=K7013;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=111030;출발시간=111100;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1702;상/하선=2;주말코드=1;열차번호=K7015;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=121030;출발시간=121100;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1702;상/하선=2;주말코드=1;열차번호=K7017;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=124030;출발시간=124100;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1702;상/하선=2;주말코드=1;열차번호=K7019;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=135030;출발시간=135100;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1702;상/하선=2;주말코드=1;열차번호=K7021;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=143100;출발시간=143130;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1702;상/하선=2;주말코드=1;열차번호=K7023;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=152430;출발시간=152500;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1702;상/하선=2;주말코드=1;열차번호=K7025;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=161830;출발시간=161900;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1702;상/하선=2;주말코드=1;열차번호=K7027;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=171130;출발시간=171200;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1702;상/하선=2;주말코드=1;열차번호=K7029;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=182730;출발시간=182800;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1702;상/하선=2;주말코드=1;열차번호=K7031;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=192030;출발시간=192100;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1702;상/하선=2;주말코드=1;열차번호=K7033;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=202530;출발시간=202600;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1702;상/하선=2;주말코드=1;열차번호=K7035;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=210930;출발시간=211000;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1702;상/하선=2;주말코드=1;열차번호=K7037;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=215830;출발시간=215900;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1702;상/하선=2;주말코드=1;열차번호=K7039;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=224030;출발시간=224100;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1703;상/하선=2;주말코드=1;열차번호=K7001;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=054530;출발시간=054600;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1703;상/하선=2;주말코드=1;열차번호=K7003;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=063530;출발시간=063600;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1703;상/하선=2;주말코드=1;열차번호=K7005;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=073330;출발시간=073400;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1703;상/하선=2;주말코드=1;열차번호=K7007;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=084130;출발시간=084200;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1703;상/하선=2;주말코드=1;열차번호=K7009;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=092530;출발시간=092600;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1703;상/하선=2;주말코드=1;열차번호=K7011;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=102430;출발시간=102500;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1703;상/하선=2;주말코드=1;열차번호=K7013;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=111530;출발시간=111600;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1703;상/하선=2;주말코드=1;열차번호=K7015;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=121530;출발시간=121600;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1703;상/하선=2;주말코드=1;열차번호=K7017;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=124530;출발시간=124600;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1703;상/하선=2;주말코드=1;열차번호=K7019;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=135530;출발시간=135600;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1703;상/하선=2;주말코드=1;열차번호=K7021;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=143600;출발시간=143630;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1703;상/하선=2;주말코드=1;열차번호=K7023;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=152930;출발시간=153000;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1703;상/하선=2;주말코드=1;열차번호=K7025;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=162330;출발시간=162400;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1703;상/하선=2;주말코드=1;열차번호=K7027;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=171630;출발시간=171700;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1703;상/하선=2;주말코드=1;열차번호=K7029;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=183230;출발시간=183300;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1703;상/하선=2;주말코드=1;열차번호=K7031;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=192530;출발시간=192600;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1703;상/하선=2;주말코드=1;열차번호=K7033;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=203030;출발시간=203100;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1703;상/하선=2;주말코드=1;열차번호=K7035;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=211430;출발시간=211500;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1703;상/하선=2;주말코드=1;열차번호=K7037;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=220330;출발시간=220400;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1703;상/하선=2;주말코드=1;열차번호=K7039;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=224530;출발시간=224600;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1714;상/하선=2;주말코드=1;열차번호=K7001;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=054300;출발시간=054330;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1714;상/하선=2;주말코드=1;열차번호=K7003;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=063300;출발시간=063330;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1714;상/하선=2;주말코드=1;열차번호=K7005;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=073100;출발시간=073130;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1714;상/하선=2;주말코드=1;열차번호=K7007;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=083900;출발시간=083930;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1714;상/하선=2;주말코드=1;열차번호=K7009;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=092300;출발시간=092330;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1714;상/하선=2;주말코드=1;열차번호=K7011;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=102200;출발시간=102230;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1714;상/하선=2;주말코드=1;열차번호=K7013;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=111300;출발시간=111330;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1714;상/하선=2;주말코드=1;열차번호=K7015;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=121300;출발시간=121330;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1714;상/하선=2;주말코드=1;열차번호=K7017;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=124300;출발시간=124330;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1714;상/하선=2;주말코드=1;열차번호=K7019;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=135300;출발시간=135330;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1714;상/하선=2;주말코드=1;열차번호=K7021;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=143330;출발시간=143400;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1714;상/하선=2;주말코드=1;열차번호=K7023;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=152700;출발시간=152730;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1714;상/하선=2;주말코드=1;열차번호=K7025;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=162100;출발시간=162130;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1714;상/하선=2;주말코드=1;열차번호=K7027;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=171400;출발시간=171430;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1714;상/하선=2;주말코드=1;열차번호=K7029;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=183000;출발시간=183030;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1714;상/하선=2;주말코드=1;열차번호=K7031;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=192300;출발시간=192330;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1714;상/하선=2;주말코드=1;열차번호=K7033;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=202800;출발시간=202830;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1714;상/하선=2;주말코드=1;열차번호=K7035;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=211200;출발시간=211230;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1714;상/하선=2;주말코드=1;열차번호=K7037;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=220100;출발시간=220130;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1714;상/하선=2;주말코드=1;열차번호=K7039;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=224300;출발시간=224330;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1750;상/하선=2;주말코드=1;열차번호=K7021;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=144130;출발시간=000000;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1750;상/하선=2;주말코드=1;열차번호=K7023;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=153500;출발시간=000000;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1750;상/하선=2;주말코드=1;열차번호=K7025;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=162900;출발시간=000000;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1750;상/하선=2;주말코드=1;열차번호=K7027;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=172200;출발시간=000000;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1750;상/하선=2;주말코드=1;열차번호=K7029;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=183800;출발시간=000000;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1750;상/하선=2;주말코드=1;열차번호=K7031;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=193100;출발시간=000000;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1750;상/하선=2;주말코드=1;열차번호=K7033;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=203600;출발시간=000000;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1750;상/하선=2;주말코드=1;열차번호=K7035;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=212000;출발시간=000000;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1750;상/하선=2;주말코드=1;열차번호=K7037;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=220900;출발시간=000000;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1750;상/하선=2;주말코드=1;열차번호=K7039;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=225100;출발시간=000000;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1750;상/하선=2;주말코드=1;열차번호=K7019;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=140100;출발시간=000000;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1750;상/하선=2;주말코드=1;열차번호=K7017;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=125100;출발시간=000000;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1750;상/하선=2;주말코드=1;열차번호=K7015;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=122100;출발시간=000000;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1750;상/하선=2;주말코드=1;열차번호=K7013;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=112100;출발시간=000000;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1750;상/하선=2;주말코드=1;열차번호=K7011;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=103000;출발시간=000000;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1750;상/하선=2;주말코드=1;열차번호=K7009;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=093100;출발시간=000000;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1750;상/하선=2;주말코드=1;열차번호=K7007;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=084700;출발시간=000000;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1750;상/하선=2;주말코드=1;열차번호=K7005;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=073900;출발시간=000000;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1750;상/하선=2;주말코드=1;열차번호=K7001;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=055100;출발시간=000000;등록일=20260901");
+				
+					list.push("[호선=null;역코드=1750;상/하선=2;주말코드=1;열차번호=K7003;출발역=1006;출발역명=null;종착역=1750;종착역명=null;도착시간=064100;출발시간=000000;등록일=20260901");
+				
+				///////////////////////////////////////////  
+				var tpathCount = $xml.find("transferList").length;
+				
+				/////////////////////////////////////////////////////// 광명행 열차시간과 같은 경우
+				var startStation = $xml.find("route > startStationCode").text();
+				var sKind = $("input[name='sKind']").val();
+				if(gwangmyungYN){
+					if(startStation == '1006' || startStation == '1007' || startStation == '1701' || startStation == '1702' || startStation == '1703' || startStation == '1714'){
+						var startT = $xml.find('pathList').eq(0).find("startTime").text();
+						if(sKind == '2'){
+							loop:
+							for(var i in list){
+								var gStartT = list[i].substring(list[i].indexOf("출발시간=")+5,list[i].indexOf("출발시간=")+11);
+								var gStationC = list[i].substring(list[i].indexOf("역코드=")+4, list[i].indexOf("역코드=")+8);
+								if(startStation == gStationC ){
+									if(startT < gStartT){
+										gwangmyungYN = false;
+										$xml.find("pathList").each(function(index,item) {
+											var $item = $(item);
+											if($item.find("pathType").text() == 'tpath'){
+												$(this).remove();
+											}
+											if(index == 0){
+												$item.find("startTime").text(gStartT);
+											}
+										});
+										$xml.find("transferList").each(function(index,item) {
+											$(this).remove();
+										});
+										var totalTime = $xml.find("totalTime").text();
+										totalTime = Number(totalTime) - 35;
+										var pathLength = $xml.find("pathList").length;
+										$xml.find("totalTime").text(totalTime);
+										$xml.find("pathList").each(function(index,item) {
+											if ( index == pathLength - 1  ) {
+												$(item).find("viewTime").text(totalTime);
+											}
+										});
+										var $tranCount = $xml.find("transferList");
+										$xml.find("transferNum").text($tranCount.length);
+										break loop;
+									}
+								}
+							}
+							
+						}else{
+						
+							for(var i in list){
+								var gStartT = list[i].substring(list[i].indexOf("출발시간=")+5,list[i].indexOf("출발시간=")+11);
+								var gStationC = list[i].substring(list[i].indexOf("역코드=")+4, list[i].indexOf("역코드=")+8);
+								if(startStation == gStationC ){
+									if(startT == gStartT){
+										gwangmyungYN = false;
+										$xml.find("pathList").each(function(index,item) {
+											var $item = $(item);
+											if($item.find("pathType").text() == 'tpath'){
+												$(this).remove();
+											}
+										});
+										$xml.find("transferList").each(function(index,item) {
+											$(this).remove();
+										});
+										var totalTime = $xml.find("totalTime").text();
+										totalTime = Number(totalTime) - 35;
+										var pathLength = $xml.find("pathList").length;
+										$xml.find("totalTime").text(totalTime);
+										$xml.find("pathList").each(function(index,item) {
+											if ( index == pathLength - 1  ) {
+												$(item).find("viewTime").text(totalTime);
+											}
+										});
+										var $tranCount = $xml.find("transferList");
+										$xml.find("transferNum").text($tranCount.length);
+									}
+								}
+							}
+						}
+						//////////////////////////도착시간 변경
+						var $pathList = $xml.find("pathList");
+						var pathLength = $pathList.length;
+						var startTime;
+						var endTime;
+						$pathList.each(function(index,item) {
+							var $item = $(item);
+							if ( index == 0 ) {
+								startTime = $item.find("startTime").text();
+							}
+							if ( index == pathLength - 1  ) {
+								var endTimeSecond = transeSecond(startTime) + Number($xml.find("totalTime").text()) * 60;
+								endTime = humanReadable(endTimeSecond);
+								$item.find("endTime").text(endTime);
+								/* var viewT = $item.find("viewTime").text();
+								viewT - 35 +  totalTranseTime;*/
+								$item.find("viewTime").text(totalTime);
+								$item.find("startTime").text(gwangStartTime);
+								
+							}
+						});
+						////////////////////////////////////////////////
+					}
+				}
+				/////////////////////////////////////////
+				///////////////////////////////////////// 도착역이 광명이면
+				if(gwangmyungYN){
+					var gwangStartTime = ""; //금천구청 출발시간 변경
+					if(isDoksanYn()){
+						$xml.find("pathList").each(function(index,item) {
+							var $item = $(item);
+							if($item.find("pathType").text() == 'tpath'){
+								if($item.find("endStationCode").text() == '1007' ||$item.find("endStationCode").text() == '1701' || $item.find("endStationCode").text() == '1702' || $item.find("endStationCode").text() == '1703' || $item.find("endStationCode").text() == '0234' || $item.find("endStationCode").text() == '2748'){
+									if(!tpathYn ){
+										idx = index;
+										tpathYn =true;
+									}else{
+										$(this).remove();
+										tpathCount = tpathCount -1;
+									}
+								}
+							}
+						});
+						var transeStationTime = $xml.find("pathList").eq(idx-1).find("endTime").text(); //환승역 열차 도착시간
+						var transeCode = $xml.find("pathList").eq(idx-1).find("endStationCode").text(); // 환승역코드
+						if(transeCode == '0234') transeCode = '1007';
+						if(transeCode == '2748') transeCode = '1702';
+						////////////////////////// 환승대기시간 구하기
+						for(var i in list){
+							var gwangEndTime = list[i].substring(list[i].indexOf("도착시간=")+5,list[i].indexOf("도착시간=")+11);
+							var gwangStationCode = list[i].substring(list[i].indexOf("역코드=")+4, list[i].indexOf("역코드=")+8);
+							if(transeCode == gwangStationCode){
+								if(Number(transeStationTime) < Number(gwangEndTime)){
+									var tTime =  transeStationTime.substring(0,2) * 60;
+									var tMinute = transeStationTime.substring(2,4);
+									var gTime = gwangEndTime.substring(0,2) * 60;
+									var gMinute = gwangEndTime.substring(2,4);
+									var tSum = Number(tTime) + Number(tMinute) ;
+									var gSum = Number(gTime) + Number(gMinute) ;
+									var totalTranseTime = gSum - tSum;
+									if(transeCode == '1703'){
+										gwangStartTime = list[i].substring(list[i].indexOf("출발시간=")+5, list[i].indexOf("출발시간=")+11);
+									}
+									break;
+								}
+							}
+						}
+						var totalTime = $xml.find("totalTime").text();
+						totalTime = Number(totalTime) - 35 + totalTranseTime;
+						$xml.find("totalTime").text(totalTime);
+						var idx2 =0;
+						var transferYn = false;
+						$xml.find("transferList").each(function(index,item) {
+							var $item = $(item);
+							if(index == tpathCount-1){
+								$(this).find("timeavg").text(totalTranseTime);											
+							}
+							/////////////////////////////환승역 나머지 환승역 삭제 
+							if($(this).find("afterLine").text() == '1호선'){
+								if(index == tpathCount){
+									idx2 = index;
+									$(this).remove();
+								} 
+							}
+						});
+						var $tranCount = $xml.find("transferList");
+						$xml.find("transferNum").text($tranCount.length);
+						
+					}else{
+						
+						var transeCode = "1703";
+						var transeStationTime = 0;
+						$xml.find("pathList").each(function(index,item) {
+							var $item = $(item);
+							if($item.find("endStationName").text() == "금천구청" && $item.find("pathType").text() == "spath"){
+								transeStationTime = $item.find("endTime").text();
+							}
+						});
+						for(var i in list){
+							var gwangEndTime = list[i].substring(list[i].indexOf("도착시간=")+5,list[i].indexOf("도착시간=")+11);
+							var gwangStationCode = list[i].substring(list[i].indexOf("역코드=")+4, list[i].indexOf("역코드=")+8);
+							if(transeCode == gwangStationCode){
+								if(Number(transeStationTime) < Number(gwangEndTime)){
+									var tTime =  transeStationTime.substring(0,2) * 60;
+									var tMinute = transeStationTime.substring(2,4);
+									var gTime = gwangEndTime.substring(0,2) * 60;
+									var gMinute = gwangEndTime.substring(2,4);
+									var tSum = Number(tTime) + Number(tMinute) ;
+									var gSum = Number(gTime) + Number(gMinute) ;
+									var totalTranseTime = gSum - tSum;
+									//console.log(list[i]);
+									gwangStartTime = list[i].substring(list[i].indexOf("출발시간=")+5, list[i].indexOf("출발시간=")+11);
+									break;
+								}
+							}
+						}
+						var tlength = $xml.find("transferList").length;
+						$xml.find("transferList").each(function(index,item){
+							var $item = $(item);
+							if(index == tlength-1){
+								$item.find("timeavg").text(totalTranseTime);
+							}
+						});
+						var totalTime = $xml.find("totalTime").text();
+						totalTime = Number(totalTime) - 35 + totalTranseTime;
+						$xml.find("totalTime").text(totalTime);
+					}
+					//////////////////////////도착시간 변경
+					var $pathList = $xml.find("pathList");
+					var pathLength = $pathList.length;
+					var startTime;
+					var endTime;
+					$pathList.each(function(index,item) {
+						var $item = $(item);
+						if ( index == 0 ) {
+							startTime = $item.find("startTime").text();
+						}
+						if ( index == pathLength - 1  ) {
+							var endTimeSecond = transeSecond(startTime) + Number($xml.find("totalTime").text()) * 60;
+							endTime = humanReadable(endTimeSecond);
+							$item.find("endTime").text(endTime);
+							/* var viewT = $item.find("viewTime").text();
+							viewT - 35 +  totalTranseTime;*/
+							$item.find("viewTime").text(totalTime);
+							$item.find("startTime").text(gwangStartTime);
+							
+						}
+					});
+					////////////////////////////////////////////////
+				}
+				//////////////////////////////////////////////////////////////
+				$.fn.subwayMap("showRoute", nodes);
+				
+				
+				var $pathList = $xml.find("pathList");
+				var pathLength = $pathList.length;
+				var pathLengthExceptTransfer = pathLength - $xml.find("transferList").length;
+				$(".res-totalTime").text( $xml.find("totalTime").text());
+				$(".res-distance").text( $xml.find("distance").text());
+				$(".res-transferNum").text( $xml.find("transferNum").text() + "회" );
+				$(".res-stopCount").text( pathLengthExceptTransfer + "개" );
+				$(".res-price").text( $xml.find("price").text().toCurrency() );
+				$(".res-price2").text( $xml.find("price2").text().toCurrency() );
+				$(".res-teensPrice").text( $xml.find("teensPrice").text().toCurrency() );
+				$(".res-teensPrice2").text( $xml.find("teensPrice2").text().toCurrency() );
+				$(".res-childPrice").text( $xml.find("childPrice").text().toCurrency() );
+				$(".res-childPrice2").text( $xml.find("childPrice2").text().toCurrency() );
+				
+				var distance = $xml.find("distance").text();
+				var co2 = distance * 1.53;
+					  co2 = co2.toFixed(2);
+				
+				var carbon = distance * 208.47 / 1000;
+					  carbon = carbon.toFixed(1);
+				
+				$(".res-co2").text(co2+ "g");
+				$(".res-carbon").text(carbon + "kg CO₂ 감축");
+				
+				///// 공항철도 강제 할인 요금구간
+				var st = $xml.find("route > startStationCode").text();
+				var en = $xml.find("route > endStationCode").text();
+				
+				if(st == '4208'){ //계양
+					switch(en){
+						case '4217' : //영종
+							$(".res-price").text('2550'.toCurrency() );
+							$(".res-price2").text('2650'.toCurrency() );
+							$(".res-teensPrice").text('1600'.toCurrency() );
+							$(".res-teensPrice2").text('2650'.toCurrency() );
+							$(".res-childPrice").text('1000'.toCurrency() );
+							break;	
+						case '4211' : //운서
+							$(".res-price").text('2950'.toCurrency() );
+							$(".res-price2").text('3050'.toCurrency() );
+							$(".res-teensPrice").text('1920'.toCurrency() );
+							$(".res-teensPrice2").text('3050'.toCurrency() );
+							$(".res-childPrice").text('1200'.toCurrency() );
+							break;	
+						case '4212' : //공항화물청사
+							$(".res-price").text('3350'.toCurrency() );
+							$(".res-price2").text('3450'.toCurrency() );
+							$(".res-teensPrice").text('2240'.toCurrency() );
+							$(".res-teensPrice2").text('3450'.toCurrency() );
+							$(".res-childPrice").text('1400'.toCurrency() );
+							break;	
+						case '4213' : //인천공항1터미널
+							$(".res-price").text('3550'.toCurrency() );
+							$(".res-price2").text('3650'.toCurrency() );
+							$(".res-teensPrice").text('2400'.toCurrency() );
+							$(".res-teensPrice2").text('3650'.toCurrency() );
+							$(".res-childPrice").text('1500'.toCurrency() );
+							break;	
+						case '4215' : //인천공항2터미널
+							$(".res-price").text('4150'.toCurrency() );
+							$(".res-price2").text('4250'.toCurrency() );
+							$(".res-teensPrice").text('2880'.toCurrency() );
+							$(".res-teensPrice2").text('4250'.toCurrency() );
+							$(".res-childPrice").text('1800'.toCurrency() );
+							break;	
+					}
+				}
+				
+				if(st == '4209'){ //검암
+					switch(en){
+						case '4217' : //영종
+							$(".res-price").text('1900'.toCurrency() );
+							$(".res-price2").text('2000'.toCurrency() );
+							$(".res-teensPrice").text('1360'.toCurrency() );
+							$(".res-teensPrice2").text('2000'.toCurrency() );
+							$(".res-childPrice").text('850'.toCurrency() );
+							break;	
+						case '4211' : //운서
+							$(".res-price").text('2200'.toCurrency() );
+							$(".res-price2").text('2300'.toCurrency() );
+							$(".res-teensPrice").text('1440'.toCurrency() );
+							$(".res-teensPrice2").text('2300'.toCurrency() );
+							$(".res-childPrice").text('900'.toCurrency() );
+							break;	
+						case '4212' : //공항화물청사
+							$(".res-price").text('2600'.toCurrency() );
+							$(".res-price2").text('2700'.toCurrency() );
+							$(".res-teensPrice").text('1760'.toCurrency() );
+							$(".res-teensPrice2").text('2700'.toCurrency() );
+							$(".res-childPrice").text('1100'.toCurrency() );
+							break;	
+						case '4213' : //인천공항1터미널
+							$(".res-price").text('2900'.toCurrency() );
+							$(".res-price2").text('3000'.toCurrency() );
+							$(".res-teensPrice").text('2000'.toCurrency() );
+							$(".res-teensPrice2").text('3000'.toCurrency() );
+							$(".res-childPrice").text('1250'.toCurrency() );
+							break;	
+						case '4215' : //인천공항2터미널
+							$(".res-price").text('3500'.toCurrency() );
+							$(".res-price2").text('3600'.toCurrency() );
+							$(".res-teensPrice").text('2480'.toCurrency() );
+							$(".res-teensPrice2").text('3600'.toCurrency() );
+							$(".res-childPrice").text('1550'.toCurrency() );
+							break;	
+					}
+				}
+				if(en == '4208'){
+					switch(st){
+						case '4217' :
+							$(".res-price").text('2550'.toCurrency() );
+							$(".res-price2").text('2650'.toCurrency() );
+							$(".res-teensPrice").text('1600'.toCurrency() );
+							$(".res-teensPrice2").text('2650'.toCurrency() );
+							$(".res-childPrice").text('1000'.toCurrency() );
+							break;	
+						case '4211' :
+							$(".res-price").text('2950'.toCurrency() );
+							$(".res-price2").text('3050'.toCurrency() );
+							$(".res-teensPrice").text('1920'.toCurrency() );
+							$(".res-teensPrice2").text('3050'.toCurrency() );
+							$(".res-childPrice").text('1200'.toCurrency() );
+							break;	
+						case '4212' :
+							$(".res-price").text('3350'.toCurrency() );
+							$(".res-price2").text('3450'.toCurrency() );
+							$(".res-teensPrice").text('2240'.toCurrency() );
+							$(".res-teensPrice2").text('3450'.toCurrency() );
+							$(".res-childPrice").text('1400'.toCurrency() );
+							break;	
+						case '4213' :
+							$(".res-price").text('3550'.toCurrency() );
+							$(".res-price2").text('3650'.toCurrency() );
+							$(".res-teensPrice").text('2400'.toCurrency() );
+							$(".res-teensPrice2").text('3650'.toCurrency() );
+							$(".res-childPrice").text('1500'.toCurrency() );
+							break;	
+						case '4215' :
+							$(".res-price").text('4150'.toCurrency() );
+							$(".res-price2").text('4250'.toCurrency() );
+							$(".res-teensPrice").text('2880'.toCurrency() );
+							$(".res-teensPrice2").text('4250'.toCurrency() );
+							$(".res-childPrice").text('1800'.toCurrency() );
+							break;	
+					}
+				}
+				
+				if(en == '4209'){
+					switch(st){
+						case '4217' :
+							$(".res-price").text('1900'.toCurrency() );
+							$(".res-price2").text('2000'.toCurrency() );
+							$(".res-teensPrice").text('1360'.toCurrency() );
+							$(".res-teensPrice2").text('2000'.toCurrency() );
+							$(".res-childPrice").text('850'.toCurrency() );
+							break;	
+						case '4211' :
+							$(".res-price").text('2200'.toCurrency() );
+							$(".res-price2").text('2300'.toCurrency() );
+							$(".res-teensPrice").text('1440'.toCurrency() );
+							$(".res-teensPrice2").text('2300'.toCurrency() );
+							$(".res-childPrice").text('900'.toCurrency() );
+							break;	
+						case '4212' :
+							$(".res-price").text('2600'.toCurrency() );
+							$(".res-price2").text('2700'.toCurrency() );
+							$(".res-teensPrice").text('1760'.toCurrency() );
+							$(".res-teensPrice2").text('2700'.toCurrency() );
+							$(".res-childPrice").text('1100'.toCurrency() );
+							break;	
+						case '4213' :
+							$(".res-price").text('2900'.toCurrency() );
+							$(".res-price2").text('3000'.toCurrency() );
+							$(".res-teensPrice").text('2000'.toCurrency() );
+							$(".res-teensPrice2").text('3000'.toCurrency() );
+							$(".res-childPrice").text('1250'.toCurrency() );
+							break;	
+						case '4215' :
+							$(".res-price").text('3500'.toCurrency() );
+							$(".res-price2").text('3600'.toCurrency() );
+							$(".res-teensPrice").text('2480'.toCurrency() );
+							$(".res-teensPrice2").text('3600'.toCurrency() );
+							$(".res-childPrice").text('1550'.toCurrency() );
+							break;	
+					}
+				}
+				
+				//20180125 공항철도 별도 운임적용 추가				
+				//청라국제도시 출발
+				if(st == '4210'){ //청라
+					switch(en){
+						case '4217' :
+							$(".res-price").text('1200'.toCurrency() );
+							$(".res-price2").text('1300'.toCurrency() );
+							$(".res-teensPrice").text('900'.toCurrency() );
+							$(".res-teensPrice2").text('1300'.toCurrency() );
+							
+							$('.res-childPrice').each(function(index){
+								if(index == 0){
+									$(this).text('550'.toCurrency());
+								}else{
+									$(this).text('600'.toCurrency());
+								}
+							});
+							
+							/* $(".res-childPrice").text('450'.toCurrency() );
+							$(".res-childPrice2").text('500'.toCurrency() ); */
+							break;	
+						case '4211' :
+							$(".res-price").text('1700'.toCurrency() );
+							$(".res-price2").text('1800'.toCurrency() );
+							$(".res-teensPrice").text('1300'.toCurrency() );
+							$(".res-teensPrice2").text('1800'.toCurrency() );
+							$('.res-childPrice').each(function(index){
+								if(index == 0){
+									$(this).text('800'.toCurrency());
+								}else{
+									$(this).text('850'.toCurrency());
+								}
+							});
+							
+							/* $(".res-childPrice").text('700'.toCurrency() );
+							$(".res-childPrice2").text('750'.toCurrency() ); */
+							break;	
+						case '4212' :
+							$(".res-price").text('2300'.toCurrency() );
+							$(".res-price2").text('2400'.toCurrency() );
+							$(".res-teensPrice").text('1780'.toCurrency() );
+							$(".res-teensPrice2").text('2400'.toCurrency() );
+							$('.res-childPrice').each(function(index){
+								if(index == 0){
+									$(this).text('1100'.toCurrency());
+								}else{
+									$(this).text('1150'.toCurrency());
+								}
+							});
+							
+							/* $(".res-childPrice").text('1000'.toCurrency() );
+							$(".res-childPrice2").text('1050'.toCurrency() ); */
+							break;	
+						case '4213' :
+							$(".res-price").text('2600'.toCurrency() );
+							$(".res-price2").text('2700'.toCurrency() );
+							$(".res-teensPrice").text('2020'.toCurrency() );
+							$(".res-teensPrice2").text('2700'.toCurrency() );
+							$('.res-childPrice').each(function(index){
+								if(index == 0){
+									$(this).text('1250'.toCurrency());
+								}else{
+									$(this).text('1300'.toCurrency());
+								}
+							});
+							
+							/* $(".res-childPrice").text('1150'.toCurrency() );
+							$(".res-childPrice2").text('1200'.toCurrency() ); */
+							break;	
+						case '4215' :
+							$(".res-price").text('3200'.toCurrency() );
+							$(".res-price2").text('3300'.toCurrency() );
+							$(".res-teensPrice").text('2500'.toCurrency() );
+							$(".res-teensPrice2").text('3300'.toCurrency() );
+							
+							$('.res-childPrice').each(function(index){
+								if(index == 0){
+									$(this).text('1550'.toCurrency());
+								}else{
+									$(this).text('1600'.toCurrency());
+								}
+							});
+							/* $(".res-childPrice").text('1450'.toCurrency() );
+							$(".res-childPrice2").text('1500'.toCurrency() ); */
+							break;
+					}
+				}
+				//영종출발
+				if(st == '4217'){
+					switch(en){
+						case '4210' ://청라
+							$(".res-price").text('1200'.toCurrency() );
+							$(".res-price2").text('1300'.toCurrency() );
+							$(".res-teensPrice").text('900'.toCurrency() );
+							$(".res-teensPrice2").text('1300'.toCurrency() );
+							$('.res-childPrice').each(function(index){
+								if(index == 0){
+									$(this).text('550'.toCurrency());
+								}else{
+									$(this).text('600'.toCurrency());
+								}
+							});
+							/* $(".res-childPrice").text('450'.toCurrency() );
+							$(".res-childPrice2").text('500'.toCurrency() ); */
+							break;	
+						case '4211' ://운서
+							$(".res-price").text('1200'.toCurrency() );
+							$(".res-price2").text('1300'.toCurrency() );
+							$(".res-teensPrice").text('900'.toCurrency() );
+							$(".res-teensPrice2").text('1300'.toCurrency() );
+							$('.res-childPrice').each(function(index){
+								if(index == 0){
+									$(this).text('550'.toCurrency());
+								}else{
+									$(this).text('600'.toCurrency());
+								}
+							});
+							/* $(".res-childPrice").text('450'.toCurrency() );
+							$(".res-childPrice2").text('500'.toCurrency() ); */
+							break;	
+						case '4212' : //공항화물청사
+							$(".res-price").text('1200'.toCurrency() );
+							$(".res-price2").text('1300'.toCurrency() );
+							$(".res-teensPrice").text('900'.toCurrency() );
+							$(".res-teensPrice2").text('1300'.toCurrency() );
+							
+							$('.res-childPrice').each(function(index){
+								if(index == 0){
+									$(this).text('550'.toCurrency());
+								}else{
+									$(this).text('600'.toCurrency());
+								}
+							});
+							/* $(".res-childPrice").text('450'.toCurrency() );
+							$(".res-childPrice2").text('500'.toCurrency() ); */
+							break;	
+						case '4213' : //인천공항1터미널
+							$(".res-price").text('1300'.toCurrency() );
+							$(".res-price2").text('1400'.toCurrency() );
+							$(".res-teensPrice").text('980'.toCurrency() );
+							$(".res-teensPrice2").text('1400'.toCurrency() );
+							
+							$('.res-childPrice').each(function(index){
+								if(index == 0){
+									$(this).text('600'.toCurrency());
+								}else{
+									$(this).text('650'.toCurrency());
+								}
+							});
+							/* $(".res-childPrice").text('500'.toCurrency() );
+							$(".res-childPrice2").text('550'.toCurrency() ); */
+							break;	
+						case '4215' : //인천공항2터미널
+							$(".res-price").text('1900'.toCurrency() );
+							$(".res-price2").text('2000'.toCurrency() );
+							$(".res-teensPrice").text('1460'.toCurrency() );
+							$(".res-teensPrice2").text('2000'.toCurrency() );
+							
+							$('.res-childPrice').each(function(index){
+								if(index == 0){
+									$(this).text('900'.toCurrency());
+								}else{
+									$(this).text('950'.toCurrency());
+								}
+							});
+							/* $(".res-childPrice").text('800'.toCurrency() );
+							$(".res-childPrice2").text('850'.toCurrency() ); */
+							break;	
+					}
+				}
+				
+				//운서출발
+				if(st == '4211'){
+					switch(en){
+						case '4210' :
+							$(".res-price").text('1700'.toCurrency() );
+							$(".res-price2").text('1800'.toCurrency() );
+							$(".res-teensPrice").text('1300'.toCurrency() );
+							$(".res-teensPrice2").text('1800'.toCurrency() );
+							
+							$('.res-childPrice').each(function(index){
+								if(index == 0){
+									$(this).text('800'.toCurrency());
+								}else{
+									$(this).text('850'.toCurrency());
+								}
+							});
+							/* $(".res-childPrice").text('700'.toCurrency() );
+							$(".res-childPrice2").text('750'.toCurrency() ); */
+							break;	
+						case '4217' :
+							$(".res-price").text('1200'.toCurrency() );
+							$(".res-price2").text('1300'.toCurrency() );
+							$(".res-teensPrice").text('900'.toCurrency() );
+							$(".res-teensPrice2").text('1300'.toCurrency() );
+							
+							$('.res-childPrice').each(function(index){
+								if(index == 0){
+									$(this).text('550'.toCurrency());
+								}else{
+									$(this).text('600'.toCurrency());
+								}
+							});
+							/* $(".res-childPrice").text('450'.toCurrency() );
+							$(".res-childPrice2").text('500'.toCurrency() ); */
+							break;	
+						case '4212' :
+							$(".res-price").text('1200'.toCurrency() );
+							$(".res-price2").text('1300'.toCurrency() );
+							$(".res-teensPrice").text('900'.toCurrency() );
+							$(".res-teensPrice2").text('1300'.toCurrency() );
+							
+							$('.res-childPrice').each(function(index){
+								if(index == 0){
+									$(this).text('550'.toCurrency());
+								}else{
+									$(this).text('600'.toCurrency());
+								}
+							});
+							/* $(".res-childPrice").text('450'.toCurrency() );
+							$(".res-childPrice2").text('500'.toCurrency() ); */
+							break;	
+						case '4213' :
+							$(".res-price").text('1200'.toCurrency() );
+							$(".res-price2").text('1300'.toCurrency() );
+							$(".res-teensPrice").text('900'.toCurrency() );
+							$(".res-teensPrice2").text('1300'.toCurrency() );
+							
+							$('.res-childPrice').each(function(index){
+								if(index == 0){
+									$(this).text('550'.toCurrency());
+								}else{
+									$(this).text('600'.toCurrency());
+								}
+							});
+							/* $(".res-childPrice").text('450'.toCurrency() );
+							$(".res-childPrice2").text('500'.toCurrency() ); */
+							break;	
+						case '4215' :
+							$(".res-price").text('1800'.toCurrency() );
+							$(".res-price2").text('1900'.toCurrency() );
+							$(".res-teensPrice").text('1380'.toCurrency() );
+							$(".res-teensPrice2").text('1900'.toCurrency() );
+							
+							$('.res-childPrice').each(function(index){
+								if(index == 0){
+									$(this).text('850'.toCurrency());
+								}else{
+									$(this).text('900'.toCurrency());
+								}
+							});
+							/* $(".res-childPrice").text('750'.toCurrency() );
+							$(".res-childPrice2").text('800'.toCurrency() ); */
+							break;	
+					}
+				}
+				//공항화물청사출발
+				if(st == '4212'){
+					switch(en){
+						case '4210' :
+							$(".res-price").text('2300'.toCurrency() );
+							$(".res-price2").text('2400'.toCurrency() );
+							$(".res-teensPrice").text('1780'.toCurrency() );
+							$(".res-teensPrice2").text('2400'.toCurrency() );
+							
+							$('.res-childPrice').each(function(index){
+								if(index == 0){
+									$(this).text('1100'.toCurrency());
+								}else{
+									$(this).text('1150'.toCurrency());
+								}
+							});
+							/* $(".res-childPrice").text('1000'.toCurrency() );
+							$(".res-childPrice2").text('1050'.toCurrency() ); */
+							break;	
+						case '4217' :
+							$(".res-price").text('1200'.toCurrency() );
+							$(".res-price2").text('1300'.toCurrency() );
+							$(".res-teensPrice").text('900'.toCurrency() );
+							$(".res-teensPrice2").text('1300'.toCurrency() );
+							
+							$('.res-childPrice').each(function(index){
+								if(index == 0){
+									$(this).text('550'.toCurrency());
+								}else{
+									$(this).text('600'.toCurrency());
+								}
+							});
+							/* $(".res-childPrice").text('450'.toCurrency() );
+							$(".res-childPrice2").text('500'.toCurrency() ); */
+							break;	
+						case '4211' :
+							$(".res-price").text('1200'.toCurrency() );
+							$(".res-price2").text('1300'.toCurrency() );
+							$(".res-teensPrice").text('900'.toCurrency() );
+							$(".res-teensPrice2").text('1300'.toCurrency() );
+							
+							$('.res-childPrice').each(function(index){
+								if(index == 0){
+									$(this).text('550'.toCurrency());
+								}else{
+									$(this).text('600'.toCurrency());
+								}
+							});
+							/* $(".res-childPrice").text('450'.toCurrency() );
+							$(".res-childPrice2").text('500'.toCurrency() ); */
+							break;	
+						case '4213' :
+							$(".res-price").text('1200'.toCurrency() );
+							$(".res-price2").text('1300'.toCurrency() );
+							$(".res-teensPrice").text('900'.toCurrency() );
+							$(".res-teensPrice2").text('1300'.toCurrency() );
+							
+							$('.res-childPrice').each(function(index){
+								if(index == 0){
+									$(this).text('550'.toCurrency());
+								}else{
+									$(this).text('600'.toCurrency());
+								}
+							});
+							/* $(".res-childPrice").text('450'.toCurrency() );
+							$(".res-childPrice2").text('500'.toCurrency() ); */
+							break;	
+						case '4215' :
+							$(".res-price").text('1200'.toCurrency() );
+							$(".res-price2").text('1300'.toCurrency() );
+							$(".res-teensPrice").text('900'.toCurrency() );
+							$(".res-teensPrice2").text('1300'.toCurrency() );
+							
+							$('.res-childPrice').each(function(index){
+								if(index == 0){
+									$(this).text('550'.toCurrency());
+								}else{
+									$(this).text('600'.toCurrency());
+								}
+							});
+							/* $(".res-childPrice").text('450'.toCurrency() );
+							$(".res-childPrice2").text('500'.toCurrency() ); */
+							break;	
+					}
+				}
+				//인천공항1터미널출발
+				if(st == '4213'){
+					switch(en){
+						case '4210' :
+							$(".res-price").text('2600'.toCurrency() );
+							$(".res-price2").text('2700'.toCurrency() );
+							$(".res-teensPrice").text('2020'.toCurrency() );
+							$(".res-teensPrice2").text('2700'.toCurrency() );
+							
+							$('.res-childPrice').each(function(index){
+								if(index == 0){
+									$(this).text('1250'.toCurrency());
+								}else{
+									$(this).text('1300'.toCurrency());
+								}
+							});
+							/* $(".res-childPrice").text('1150'.toCurrency() );
+							$(".res-childPrice2").text('1200'.toCurrency() ); */
+							break;	
+						case '4217' :
+							$(".res-price").text('1300'.toCurrency() );
+							$(".res-price2").text('1400'.toCurrency() );
+							$(".res-teensPrice").text('980'.toCurrency() );
+							$(".res-teensPrice2").text('1400'.toCurrency() );
+							
+							$('.res-childPrice').each(function(index){
+								if(index == 0){
+									$(this).text('600'.toCurrency());
+								}else{
+									$(this).text('650'.toCurrency());
+								}
+							});
+							/* $(".res-childPrice").text('500'.toCurrency() );
+							$(".res-childPrice2").text('550'.toCurrency() ); */
+							break;	
+						case '4211' :
+							$(".res-price").text('1200'.toCurrency() );
+							$(".res-price2").text('1300'.toCurrency() );
+							$(".res-teensPrice").text('900'.toCurrency() );
+							$(".res-teensPrice2").text('1300'.toCurrency() );
+							
+							$('.res-childPrice').each(function(index){
+								if(index == 0){
+									$(this).text('550'.toCurrency());
+								}else{
+									$(this).text('600'.toCurrency());
+								}
+							});
+							/* $(".res-childPrice").text('450'.toCurrency() );
+							$(".res-childPrice2").text('500'.toCurrency() ); */
+							break;	
+						case '4212' :
+							$(".res-price").text('1200'.toCurrency() );
+							$(".res-price2").text('1300'.toCurrency() );
+							$(".res-teensPrice").text('900'.toCurrency() );
+							$(".res-teensPrice2").text('1300'.toCurrency() );
+							
+							$('.res-childPrice').each(function(index){
+								if(index == 0){
+									$(this).text('550'.toCurrency());
+								}else{
+									$(this).text('600'.toCurrency());
+								}
+							});
+							/* $(".res-childPrice").text('450'.toCurrency() );
+							$(".res-childPrice2").text('500'.toCurrency() ); */
+							break;	
+						case '4215' :
+							$(".res-price").text('1200'.toCurrency() );
+							$(".res-price2").text('1300'.toCurrency() );
+							$(".res-teensPrice").text('900'.toCurrency() );
+							$(".res-teensPrice2").text('1300'.toCurrency() );
+							
+							$('.res-childPrice').each(function(index){
+								if(index == 0){
+									$(this).text('550'.toCurrency());
+								}else{
+									$(this).text('600'.toCurrency());
+								}
+							});
+							/* $(".res-childPrice").text('450'.toCurrency() );
+							$(".res-childPrice2").text('500'.toCurrency() ); */
+							break;	
+					}
+				}
+				//인천공항2터미널 출발
+				if(st == '4215'){
+					switch(en){
+						case '4210' :
+							$(".res-price").text('3200'.toCurrency() );
+							$(".res-price2").text('3300'.toCurrency() );
+							$(".res-teensPrice").text('2500'.toCurrency() );
+							$(".res-teensPrice2").text('3300'.toCurrency() );
+							
+							$('.res-childPrice').each(function(index){
+								if(index == 0){
+									$(this).text('1550'.toCurrency());
+								}else{
+									$(this).text('1600'.toCurrency());
+								}
+							});
+							/* $(".res-childPrice").text('1450'.toCurrency() );
+							$(".res-childPrice2").text('1500'.toCurrency() ); */
+							break;	
+						case '4217' :
+							$(".res-price").text('1900'.toCurrency() );
+							$(".res-price2").text('2000'.toCurrency() );
+							$(".res-teensPrice").text('1460'.toCurrency() );
+							$(".res-teensPrice2").text('2000'.toCurrency() );
+							
+							$('.res-childPrice').each(function(index){
+								if(index == 0){
+									$(this).text('900'.toCurrency());
+								}else{
+									$(this).text('950'.toCurrency());
+								}
+							});
+							/* $(".res-childPrice").text('800'.toCurrency() );
+							$(".res-childPrice2").text('850'.toCurrency() ); */
+							break;	
+						case '4211' :
+							$(".res-price").text('1800'.toCurrency() );
+							$(".res-price2").text('1900'.toCurrency() );
+							$(".res-teensPrice").text('1380'.toCurrency() );
+							$(".res-teensPrice2").text('1900'.toCurrency() );
+							
+							$('.res-childPrice').each(function(index){
+								if(index == 0){
+									$(this).text('850'.toCurrency());
+								}else{
+									$(this).text('900'.toCurrency());
+								}
+							});
+							/* $(".res-childPrice").text('750'.toCurrency() );
+							$(".res-childPrice2").text('800'.toCurrency() ); */
+							break;	
+						case '4212' :
+							$(".res-price").text('1200'.toCurrency() );
+							$(".res-price2").text('1300'.toCurrency() );
+							$(".res-teensPrice").text('900'.toCurrency() );
+							$(".res-teensPrice2").text('1300'.toCurrency() );
+							
+							$('.res-childPrice').each(function(index){
+								if(index == 0){
+									$(this).text('550'.toCurrency());
+								}else{
+									$(this).text('600'.toCurrency());
+								}
+							});
+							/* $(".res-childPrice").text('450'.toCurrency() );
+							$(".res-childPrice2").text('500'.toCurrency() ); */
+							break;	
+						case '4213' :
+							$(".res-price").text('1200'.toCurrency() );
+							$(".res-price2").text('1300'.toCurrency() );
+							$(".res-teensPrice").text('900'.toCurrency() );
+							$(".res-teensPrice2").text('1300'.toCurrency() );
+							
+							$('.res-childPrice').each(function(index){
+								if(index == 0){
+									$(this).text('550'.toCurrency());
+								}else{
+									$(this).text('600'.toCurrency());
+								}
+							});
+							/* $(".res-childPrice").text('450'.toCurrency() );
+							$(".res-childPrice2").text('500'.toCurrency() ); */
+							break;	
+					}
+				}
+//20180125 공항철도 별도 운임적용 추가 끝			
+				
+				var dayKind = $xml.find("dayKind").text();
+				$(".res-dayKind").text( dayKind.toDayKind() );
+				$("select.weekTag").val( dayKind.toWeekTag() );
+				var regular = $xml.find("regular").text();
+				var regularStep = "";
+				$(".moranIn").text("");
+				if (isNaN(regular)) regular = "해당없음";
+				else {
+					regular = regular.toCurrency()+"원";
+					regularStep = $xml.find("regularStep").text();
+					if (regularStep == 0) regularStep = "(서울전용)";
+					else regularStep = "(거리비례용 "+regularStep+"단계)";
+					/* 2018년 11월 7일 모란역 정기권 멘트 추가 */
+					if($xml.find("route > startStationName").text() == "모란" || $xml.find("route > endStationName").text() == "모란"){
+						if ($xml.find("regularStep").text() == 0){
+							$(".moranIn").text("분당선 '모란역'은 서울전용 사용구간이 아님");
+						}
+					}
+					///////////////////////////////////////////////
+				}
+					
+				$(".res-regular").text( regular );
+				$(".res-regularStep").text( regularStep );
+				var stTime = $xml.find("pathList:first").children("startTime").text()||"";
+				stTime = stTime.indexOf("XX") == 0 ? "열차없음" : stTime.toTime();
+				$(".res-startTime").text( stTime );
+				var enTime = $xml.find("pathList:last").children("endTime").text()||"";
+				enTime = enTime.indexOf("XX") == 0 ? "열차없음" : enTime.toTime();
+				$(".res-endTime").text( enTime );
+				var wDate = $("input[name='sTime']").val().toTime()||$xml.find("writeDate").text().substring(9,14)
+				$(".res-writeDate").text( wDate );
+				
+				var lis = [];
+				var li = {};
+				var tCount = 0;
+				var info = {};
+				var preViewTime = 0;
+				$pathList.each(function(index,item) {
+					var $item = $(item);
+					if ( index == 0 ) {
+						info.startName = $item.find("startStationName").text();
+						info.startLine = $item.find("line").text().toLineId();
+						//info.startLineName = $item.find("line").text().toLineName();
+						info.startLineName = $item.find("line").text().toLineName();
+						info.startTime = $item.find("startTime").text().toTime()||"";
+					}
+					
+					if ( !li.startName ) {
+						li.lineId = $item.find("line").text().toLineId();
+						li.lineName = $item.find("line").text().toLineName();
+						li.startName = $item.find("startStationName").text();
+						li.startTime = $item.find("startTime").text()||"";
+						li.startTime = li.startTime && li.startTime != null ? li.startTime.toTime() : "";
+						li.count = 0;
+						li.endName = $item.find("endStationName").text();
+						
+					} 
+					
+					if ( $item.find("pathType").text() == "spath" ) {
+						li.count++;
+						li.endName = $item.find("endStationName").text();
+						li.viewTime = Number($item.find("viewTime").text()) - preViewTime;
+						
+					} else if ( $item.find("pathType").text() == "tpath" ) {
+						var $t = $xml.find("transferList").eq(tCount)
+						li.fast = $t.find("train").text() + "-" + $t.find("door").text();
+						var timeAvg = $t.find("timeavg").text();
+						preViewTime += li.viewTime + Number(timeAvg);
+						
+						lis.push(li);
+						lis.push({ lineId:"switch", timeAvg : "약 "+timeAvg+"분" });
+						li = {};
+						/////////////////////////
+						tCount++;
+						//////////////////////////
+					} else if ( $item.find("pathType").text() == "mpath" ) {
+						li.last = true;
+						lis.push(li);
+						lis.push({ lineId:"stop" });
+						info.stopName = $item.find("endStationName").text();
+						info.stopLine = $item.find("line").text().toLineId();
+						info.stopLineName = $item.find("line").text().toLineName();
+						li = {};
+					} 
+					
+					if ( index == pathLength - 1  ) {
+						li.last = true;
+						lis.push(li);
+						info.endName = $item.find("endStationName").text();
+						info.endLine = $item.find("line").text().toLineId();
+						info.endLineName = $item.find("line").text().toLineName();
+						info.endTime = $item.find("endTime").text().toTime()||""
+					}
+				});
+				
+				/* console.log( JSON.stringify(lis) ); */
+				var $ul = $("#stopList").empty();
+				for ( var i = 0; i < lis.length; i++ ) {
+					var $li = $("<li/>");
+					var li = lis[i];
+			
+					if ( li.lineId == "switch" ) $li.addClass("switch").text("환승 ("+ li.timeAvg +")");
+					else if ( li.lineId == "stop" ) $li.addClass("stop").text("경유 : "+info.stopName+ " 경유");
+					else {
+						$li.addClass("train"+li.lineId).append(
+								$("<p/>").addClass("start").append(
+										$("<strong/>").text( li.startName +  " " + li.lineName +  " ").append(function () {
+											var res = ""
+											if (li.startTime && li.startTime.indexOf("XX")!=0) res = $("<span/>").addClass("cBlue").text( "("+li.startTime+")" );
+											return res;
+										})
+								)
+						).append(
+								$("<p/>").addClass("text").append(function () {
+									var res = li.count + "개 역";
+									if ( !li.last ) res +=  " | 빠른 환승 "+li.fast;
+									return $("<span/>").text( res );
+								}).append( $("<span/>").text( "약 "+li.viewTime+"분 소요" ) )
+								
+						).append(
+								$("<p/>").addClass("end").append(
+										$("<strong/>").text( li.endName + " 하차"
+												)
+								)	
+						);
+					}
+					$ul.append( $li );
+				}
+				
+				$(".responseWrap").addClass("on");
+				
+				var $pop = $(".wayInfo");
+				$pop.children(".stick").remove();
+				var $root = $pop.find("ul.root").empty();
+				if ( info.startName ) $root.append( $("<li/>").addClass("icon train"+info.startLine).append( $("<span/>").text(info.startLineName + " " + info.startName) ) );
+				if ( info.stopName ) $root.append( $("<li/>").addClass("icon train"+info.stopLine).append( $("<span/>").text(info.stopLineName + " " + info.stopName) ) );
+				if ( info.endName ) $root.append( $("<li/>").addClass("icon train"+info.endLine).append( $("<span/>").text(info.endLineName + " " + info.endName) ) );
+				
+				var $order = $pop.find("ul.trainOrder").empty();
+				if ( info.startName ) $order.append( $("<li/>").addClass("icon train"+info.startLine).append( $("<span/>").addClass("time").text(info.startTime) ).append( $("<span/>").addClass("name").html(info.startLineName + "<br> " + info.startName) ) );
+				if ( info.stopName ) $order.append( $("<li/>").addClass("icon train"+info.stopLine).append( $("<span/>").addClass("time").text(info.stopTime) ).append( $("<span/>").addClass("name").html(info.stopLineName + "<br> " + info.stopName) ) );
+				if ( info.endName ) $order.append( $("<li/>").addClass("icon train"+info.endLine).append( $("<span/>").addClass("time").text(info.endTime) ).append( $("<span/>").addClass("name").html(info.endLineName + "<br> " + info.endName) ) );
+				
+				// 동시통역 시스템용
+				const urlParams = new URL(location.href).searchParams;
+				const sysType = urlParams.get("systype");
+				if (sysType != "T") {
+				
+					var $table = $(".firstLastTrain");
+					$table.find(".added").remove();
+					$xml.find("lastTimeList").children("lastTime").each(function(index, item) {
+						var $item = $(item);
+						//if ( $item.find("type").text() == "startTime" ) {
+							$("<tr/>").addClass("added")
+							.append( $("<td/>").attr("rowspan", "3").text( $item.find("stationName").text() ) )
+							.append( $("<td/>").addClass("subTitle").text("평일") )
+							.append( $("<td/>").text($item.find("lastTimeDay").text()) )
+							.appendTo( $table );
+							$("<tr/>").addClass("added")
+							.append( $("<td/>").addClass("subTitle").text("토요일") )
+							.append( $("<td/>").text($item.find("lastTimeSat").text()) )
+							.appendTo( $table );
+							$("<tr/>").addClass("added")
+							.append( $("<td/>").addClass("subTitle").text("공휴일") )
+							.append( $("<td/>").text($item.find("lastTimeSun").text()) )
+							.appendTo( $table );
+// 							$("<tr/>").addClass("added")
+// 							.append( $("<td/>").addClass("subTitle").text("추석연휴(9/26.~9.27.)") )
+// 							.append( $("<td/>").text($item.find("lastTimeHoli").text()) )
+// 							.appendTo( $table );
+						//}
+					});
+				} else {
+					$(".firstLastTrain").css("display", "none");
+					$(".popupContents .title").eq(1).css("display", "none");
+					$(".popupContents .kiosk-only").css("display", "block");
+				}
+				
+				var middleUid = $pathList.eq(Math.floor(pathLength/2)).find("endStationCode").text();
+				
+				$.fn.subwayMap("moveToStation", middleUid, 1.5, function () {
+					if (window.innerWidth > 1000) {
+						var $map = $(".subway-map");
+						var $win = $(".wayInfo");
+						var $svg = $map.children("svg");
+						var sleft = $map.scrollLeft();
+						if ( sleft == 0 ) $win.css("left", ($map.width() - 20 - $win.width())+"px").css("top", "20px");
+						else if ( $svg.width()*1.5 < $map.width() + sleft ) $win.css("left", "20px").css("top", "20px");
+					}
+				});
+				
+				
+				$(".wayInfo").show(100).delay(300).show(100, function () {
+					var $win = $(".wayInfo");
+					var $popupContents = $win.children(".popupContents");
+					var top = $win.children(".popupTitle").get(0).scrollHeight + $win.children(".btnWrap").height();
+					$popupContents.css("top", top+"px");
+					// 동시통역시스템용 CSS 높이 
+					if (sysType == "T") {
+						$win.css("top", "200px");
+						$win.css("left", "20px");
+					} 
+
+					if (window.innerWidth > 1000) {
+						var lh = $popupContents.get(0).scrollHeight + top - 15;
+						var limit = $(".subway-map").height();
+						limit = limit * 0.9;
+						if ( limit < lh ) lh = limit - top;
+						$win.css("height", lh + "px");
+					} else if ($(".popupToggle").hasClass("on")) {
+						$(".popupToggle").removeClass("on");
+						$win.css("bottom", "0")
+					}
+					$(".moSearchBox").find(".instant.on").removeClass("on");
+					location.href="#wayInfo";
+				});
+				if (sysType == "T") {
+					$(".wayInfo .trainOrder li .name").each(function() {
+						$(this).css("color", "#fff");
+					})
+					$(".wayInfo .trainOrder li .time").each(function() {
+						$(this).css("color", "#fff");
+						$(this).css("padding-top", "22px");
+						$(this).css("width", "30px");
+						
+					})
+					$(".trainOrder").attr("style", "color: #fff !important");
+				}
+
+				
+			}
+		},
+		error : function () {
+			alert("서버와 연결할 수 없습니다.");
+		} 
+	});
+	$("#searchReset").click(function () {
+		clearQuery();
+		$("#select-panel").hide();
+		$(".mapInfo").find("on").removeClass("on");
+		initStation(true);
+		initLine(true);
+		$('#searchReset').focus();
+	});
+	
+	$(".footer").on("click", "a", function () {
+		var $this = $(this);
+		if ( $this.hasClass("on") ) {
+			$this.removeClass("on");
+			$(".footer .btn").attr("title","");
+			$.fn.subwayMap("showStation");
+			$(".conveText").html("");
+		} else {
+			var conveText = "";
+			$(".footer").find(".on").removeClass("on");
+			$(".footer .btn").attr("title","");
+			$this.addClass("on");
+			$this.attr("title", "선택됨");
+			$.post("/kr/getConvenience.do", {sCheck: $(this).attr("data-scheck")}, function(xml) {
+				var $xml = $(xml);
+				var $sids = $xml.find("stationId");
+				if ( $sids.length > 0 ) {
+					initLine();
+					$.fn.subwayMap("hideStation");
+					var conveName = $('.btn.on').find('span').text();
+					conveText += conveName + " 설치현황 텍스트입니다.  ";
+					$sids.each(function (index, item) {
+						
+						$.fn.subwayMap("showStation", $(item).text());
+						var stnum = $(item).text();
+						if($("[uid='"+stnum+"']").eq(0).attr("oname") !== undefined && $("[uid='"+stnum+"']").eq(0).find("img").attr("alt") !== undefined) {
+							//conveText += $(item).text().padStart(4, '0');
+							
+							conveText += $("[uid='"+stnum+"']").eq(0).attr("oname")+ " ";
+							conveText += $("[uid='"+stnum+"']").eq(0).find("img").attr("alt");
+							conveText += ", ";
+							
+						}
+
+					});
+					conveText = conveText.slice(0, -2);
+					
+					$(".conveText").html(conveText);
+					
+					//console.log("conveText:"+conveText);
+					//웹접근성
+					$(".mapWrap").focus();
+				}
+				closeRightMenu();
+			}, "xml")
+			.fail(function () {
+				alert("서버와 연결할 수 없습니다.");
+			});
+		}
+		return false;
+	});
+	
+	$(".window").on("mousedown touchstart", ".root", function(e) {
+		if (window.innerWidth <= 1000) return false;
+		var $this = $(this).parents(".window");
+		var event = window.event ? window.event : e;
+		if ( e.type == "touchstart" ) {
+			event = window.event ? window.event.targetTouches[0] : e.originalEvent.touches[0]
+		}
+		var left = $this.position().left - event.clientX;
+		var top = $this.position().top - event.clientY;
+		
+		var minLeft = -$this.width() -$map.offset().left + 60;
+		var maxLeft = $map.width() - 60;
+		var minTop = 5;
+		var maxTop = $map.height() - 50;
+		
+		var fnMoveWindow = function(e) {
+			var event = window.event ? window.event : e;
+			if ( e.type == "touchmove" ) {
+				event = window.event ? window.event.targetTouches[0] : e.originalEvent.touches[0]
+			}
+			var vTop = event.clientY + top;
+			var vLeft = event.clientX + left;
+			$this.css({
+				"left" : (vLeft < minLeft ? minLeft : vLeft > maxLeft ? maxLeft : vLeft) + "px",
+				"top" : (vTop < minTop ? minTop : vTop > maxTop ? maxTop : vTop) + "px",
+			});
+		};
+		$(document).on("mousemove touchmove", fnMoveWindow);
+		$(document).on("mouseup touchend touchcancel", function () {
+			$(document).off("mousemove touchmove mouseup touchend touchcancel", fnMoveWindow);
+		});
+		
+		 
+	});
+	
+	$("article.wayInfo").children(".btnWrap").on("click", "a", function(e) {
+		var $this = $(this);
+		if ( !$this.hasClass("on") ) {
+			var kind = $this.attr("data-kind");
+			var $form = $(".searchWay"); 
+			$this.parents(".btnWrap").find(".on").removeClass("on");
+			$this.addClass("on");
+			$form.find(".active").removeClass("active")
+			$form.find("a[data-kind='"+kind+"']").addClass("active");
+			$("input[name='sKind']").val( kind );
+			sendQuery();
+		}
+	});
+	
+	function resizeProcess () {
+		if (window.innerWidth <= 1024) {
+			$(".wayInfo").find(".popupContents").not(".stick").find(".summary").prepend( $(".side .responseWrap").eq(0) );
+		} else {
+			$(".side").append( $(".wayInfo .responseWrap").eq(0) );
+			$(".moSearchBox").show();
+		}
+		
+		if (window.innerWidth <= 1000) {
+			if ($(".header").children(".container").children(".mapInfo").length == 0) $(".mapInfo").appendTo( $(".header").children(".container") );
+			if ($(".header").children(".container").children(".footer").length == 0) $(".footer").appendTo( $(".header").children(".container") );
+			var h = $(".wayInfo").css("height");
+			if ( h ) $(".wayInfo").css("height", "").data("height", h);
+			
+			if ($("header").children("#searchReset").length == 0) $("#searchReset").appendTo($("header"));
+			
+		} else {
+			$(".mapInfo").find(".on").removeClass("on");
+			$(".mapInfo").find("ul").show();
+			if ($("header").children(".title-bar").children(".mapInfo").length == 0) $(".mapInfo").appendTo( $("header").children(".title-bar") );
+			//if ($("main").next(".footer").length == 0) $("main").after( $(".footer") );
+			var h = $(".wayInfo").data("height");
+			if ( h ) $(".wayInfo").css("height", h).data("height", "");			
+			if ($(".submitBtnBox .second").children("#searchReset").length == 0) $("#searchReset").appendTo($(".submitBtnBox .second"));
+			if ($(".contents").children(".footer").length == 0){
+				$(".footer").appendTo( $(".contents"));
+			}
+		}
+	};
+	
+	$(".header").on("click", "h4", function () {
+		$(this).next().slideToggle("fast");
+	});
+	
+	$(window).on("resize", resizeProcess);
+	$(document).ready(resizeProcess);
+	
+	function closeRightMenu () {
+		var $header = $(".header");
+		if (window.innerWidth <= 1000 && $header.css("right") == "0px") {
+			$header.stop().animate({"right": "-260"}, "fast");
+			$(".menu-bg").stop().fadeOut("fast");
+		}
+	}
+	
+	$(".popupToggle").click(function () {
+		var $this = $(this);
+		var $win = $(".wayInfo");
+		if ( $this.hasClass("on") ) {
+			$this.removeClass("on");
+			$win.stop().animate({bottom:0}, "fast");
+		} else {
+			$this.addClass("on");
+			var bottom = $win.height() - $win.children(".popupTitle").height() - $win.children(".btnWrap").height();
+			$win.stop().animate({bottom:bottom}, "fast");
+		}
+		return false;
+	});
+	
+	$(".box-toggle").click(function () {
+		var $this = $(this);
+		if ( $this.hasClass("on") ) {
+			var w = $("input[name='weekTag']").val(), t = $("input[name='sTime']").val();
+			$this.next().slideUp("fast").find("select").val("");
+			$("input[name='weekTag']").val("");
+			$("input[name='sTime']").val("");
+			if ( w && t && t.length == 4 ) {
+				sendQuery();
+			} 
+			$this.removeClass("on").text("시간 변경");
+			
+		} else {
+			$this.next().slideDown("fast");
+			$this.addClass("on").text("변경 취소");
+			
+		}
+	});
+	
+	$("select.select").change(function () {
+		var $this = $(this);
+		var v = $this.val();
+		if ( v != "" ) {
+			if ( $this.hasClass("weekTag") ) $("input[name='weekTag']").val( v );
+			else if ( $this.hasClass("time-h") ) $("input[name='sTime']").val( v + $("select.time-m").val() );
+			else if ( $this.hasClass("time-m") ) $("input[name='sTime']").val( $("select.time-h").val() + v );
+			sendQuery();
+		} else {
+			if ( $this.hasClass("weekTag") ) $("input[name='weekTag']").val( "" );
+			else if ( $this.hasClass("time-h") || $this.hasClass("time-m") ) $("input[name='sTime']").val( "" );
+		}
+	});
+	
+	
+	$(".right-menu").on("click touchmove", closeRightMenu);
+	//$(".container").on("click", "li", closeRightMenu);
+	$(".menu-icon").on("click", function () {
+		var $header = $(".header");
+		if (window.innerWidth <= 1000 && $header.css("right").replace("px", "") != "0") {
+			$("#stationSearchBox").show();
+			$header.stop().animate({"right": "0"}, "fast");
+			$(".menu-bg").stop().fadeIn("fast");
+		}
+	});
+	
+	/* 171024 이선덕 추가 naviControler */
+	var $mapNavigateWrap = $(".mapNavigateWrap");
+	$mapNavigateWrap.on("click", "a", function () {
+		$mapNavigateWrap.addClass("active");
+		var $this = $(this);
+		if ( $this.hasClass("top") ) {
+			$.fn.subwayMap("moveToDirection", "up");
+			
+		} else if ( $this.hasClass("left") ) {
+			$.fn.subwayMap("moveToDirection", "left");
+			
+		} else if ( $this.hasClass("right") ) {
+			$.fn.subwayMap("moveToDirection", "right");
+			
+		} else if ( $this.hasClass("bottom") ) {
+			$.fn.subwayMap("moveToDirection", "down");
+			
+		} else if ( $this.hasClass("plus") ) {
+			$.fn.subwayMap("zoomin");
+			
+		} else if ( $this.hasClass("minus") ) {
+			$.fn.subwayMap("zoomout");
+			
+		}
+		return false;
+	})
+	
+	</script>
+	
+	
+	
+	
+	
+	
+
+	
+	
+		<script type="text/javascript">
+	$(document).ready(function () {
+		if ( !$.fn.subwayMap("isMobile") ) {
+			var $toast = $("<div/>").css({
+				backgroundColor:"rgba(0,0,0,0.7)",
+				padding:"10px 0",
+				color:"white",
+				fontSize:"12px",
+				lineHeight:"100%",
+				position:"absolute",
+				bottom:"30px",
+				left:"50%",
+				width:"300px",
+				marginLeft:"-150px",
+				textAlign:"center",
+				borderRadius:"16px",
+				display:"none"
+			})
+			.text("Ctrl+F 를 눌러서 역을 빠르게 검색할 수 있습니다.")
+			.appendTo($(".mapWrap"))
+			.hide(1)
+			.delay(3000)
+			.fadeIn(500)
+			.delay(5000)
+			.fadeOut(500, function () {
+				$(this).remove();
+			});
+		}
+		
+		$("#S10001 > tspan").css("font-size","7px");
+		$("#S10002 > tspan").css("font-size","7px");
+		$("#S10003 > tspan").css("font-size","7px");
+		$("#S10004 > tspan").css("font-size","7px");
+		$("#S10005 > tspan").css("font-size","7px");
+		$("#S10006 > tspan").css("font-size","7px");
+		$("#S10007 > tspan").css("font-size","7px");
+		
+		$("#S10003 > tspan").attr("dx","7");
+		$("#S10003 > tspan").attr("dy","7");
+		$("#S10004 > tspan").attr("dy","7");
+		
+	});
+	</script>
+	
+	
+	
+	
+	
+	
+	
+	
+
+		<style>
+/* Popup */
+.popup {
+	position: fixed;
+	left: 50%;
+	top: 50%;
+	z-index: 9980;
+	box-shadow: 1px 1px 34px 2px #3d3b3b;
+}
+
+.pop1 {
+	width: 369px;
+	height: 364px;
+	margin: -182px 0 0 -184px;
+}
+
+.pop-con {
+	position: relative;
+}
+
+.bnt-popup-close {
+	display: block;
+	position: absolute;
+	right: 0;
+	top: 0
+}
+
+.pop-fot {
+	background-color: #fff;
+	text-align: right;
+	padding: 5px 10px;
+	margin-top: -5px
+}
+
+.pop-fot label {
+	display: inline-block;
+	margin: 0 10px 0 0;
+	cursor: pointer;
+	color: #000
+}
+
+.pop-fot input {
+	display: inline-block;
+	margin: 5px 5px 0 0
+}
+
+.btn-today-fot {
+	display: inline-block;
+	border: 1px solid #ccc;
+	padding: 3px 10px;
+	color: #000
+}
+
+.pop2 {
+	width: 465px;
+	height: 428px;
+	margin: -214px 0 0 -234px;
+}
+
+.pop3 {
+	width: 250px;
+	height: 218px;
+	margin: -109px 0 0 -125px;
+}
+
+.pop5 {
+	width: 539px;
+	height: 394px;
+	margin: -182px 0 0 -270px;
+}
+
+.pop6 {
+	width: 500px;
+	height: 316px;
+	margin: -158px 0 0 -250px;
+}
+
+.pop7 {
+	width: 406px;
+	height: 500px;
+	margin: -250px 0 0 -203px;
+}
+
+.pop8 {
+	width: 406px;
+	height: 471px;
+	margin: -236px 0 0 -203px;
+}
+
+@media screen and (max-width : 640px) {
+	.seoul-notice {
+		display: none
+	}
+	.sub-top {
+		padding: 15px 0 0 0
+	}
+	.sub-top .page-title {
+		line-height: 24px;
+		font-size: 20px
+	}
+	.pop-con img {
+		max-width: 100%;
+		height: auto
+	}
+	.pop1 {
+		width: 250px;
+		height: 244px;
+		margin: -125px 0 0 -122px;
+	}
+	.pop2 {
+		width: 250px;
+		height: 248px;
+		margin: -124px 0 0 -122px;
+	}
+	.pop5 {
+		width: 350px;
+		height: 210px;
+		margin: -105px 0 0 -175px;
+	}
+	.pop6 {
+		width: 300px;
+		height: 190px;
+		margin: -75px 0 0 -150px;
+	}
+	.pop7 {
+		width: 250px;
+		height: 205px;
+		margin: -101px 0 0 -125px;
+	}
+	.pop7 .pop-fot label {
+		font-size: 13px
+	}
+	.pop8 {
+		width: 203px;
+		height: 236px;
+		margin: -128px 0 0 -101px;
+	}
+	.pop8 .pop-fot label {
+		font-size: 13px
+	}
+	.footer {
+		padding: 20px 0 10px 0;
+		height: auto
+	}
+	.sub-body {
+		margin: -92px 0 -113px 0;
+	}
+	.container {
+		padding: 92px 0 113px 0;
+	}
+}
+</style>
+
+		<!-- <script >
+		
+			
+		
+			function closeWin() { 
+		
+			 document.getElementById('pop47').style.display = "none";
+			}
+		</script>
+		<div class="popup pop5" id="pop47">
+			<div class="pop-con">
+				<a href="https://docs.google.com/forms/d/e/1FAIpQLSeqFgtbsK-NOg8ETYeh2C_jFHWkkfHreByqPj5PL5X4ZS0p7w/viewform?usp=sf_link" target="_blank" title="새창열림"><img src="/images/popup/main_en_popup01.png" alt="테스트 이미지"/></a>
+			</div>
+			<div class="pop-fot">
+				 <a href="javascript:closeWin();" class="btn-today-fot">Close</a>
+			</div>
+		</div>
+			  -->
+		<script>
+
+				function closeWin() { 
+					$(".pop5").css("display", "none");
+
+				}
+				
+window.onload = function() {
+	const urlParams = new URL(location.href).searchParams;
+	const sysType = urlParams.get("systype");
+	const color = urlParams.get("color");
+	
+};
+$(window).on('load', function() {
+	setTimeout(function() {
+		$("#marker-current").hide();
+	}, 600);
+	setTimeout(function() {
+		$("#marker-current").show();
+	}, 900);
+	setTimeout(function() {
+		$("#marker-current").hide();
+	}, 1200);
+	setTimeout(function() {
+		$("#marker-current").show();
+	}, 1500);
+	setTimeout(function() {
+		$("#marker-current").hide();
+	}, 1800);
+	setTimeout(function() {
+		$("#marker-current").show();
+	}, 2100);
+	setTimeout(function() {
+		const urlParams = new URL(location.href).searchParams;
+		const sysType = urlParams.get("systype");
+		const color = urlParams.get("color");
+		if (sysType == "T") {
+			var stationNo = urlParams.get("tStation");
+			switch(stationNo) {
+			case "md": 
+				console.log("명동역");
+				$.fn.subwayMap("moveToStation", "0424", "2.5");
+				//$(".subway-map").scrollTop(1160.44).scrollLeft(1344.93);
+				//$("svg").eq(0).data("css-position", {top:1160.44, left:1344.93});
+				//console.log("scrolltop" + $(".subway-map").scrollTop() + " " + + $(".subway-map").scrollLeft());
+				break;
+			case "gn": 
+				console.log("강남역");
+				$.fn.subwayMap("moveToStation", "0222", "2.5");
+				break;
+			case "gbg": 
+				console.log("경복궁역");
+				$.fn.subwayMap("moveToStation", "0317", "2.5");
+				break;
+			case "gd": 
+				console.log("공덕역");
+				$.fn.subwayMap("moveToStation", "2530", "2.5");
+				break;
+			case "ghm": 
+				console.log("광화문역");
+				$.fn.subwayMap("moveToStation", "2534", "2.5");
+				break;
+			case "gpag": 
+				console.log("김포공항역");
+				$.fn.subwayMap("moveToStation", "2513", "2.5"); break;
+			case "ejr1g":
+				console.log("을지로입구역");
+				$.fn.subwayMap("moveToStation", "0202", "2.5"); break;
+			case "city": 
+				console.log("시청역");
+				$.fn.subwayMap("moveToStation", "0151", "2.5"); break;
+			case "itw": 
+				console.log("이태원역");
+				$.fn.subwayMap("moveToStation", "2631", "2.5"); break;
+			case "jn5g": 
+				console.log("종로5가");
+				$.fn.subwayMap("moveToStation", "0154", "2.5"); break;
+			case "hiu": 
+				console.log("홍대입구역");
+				$.fn.subwayMap("moveToStation", "0239", "2.5"); break;
+			case "yud":
+				$.fn.subwayMap("moveToStation", "2527", "2.5"); break;
+			default: 
+				console.log("기본역");
+				$.fn.subwayMap("moveToStation", "0424", "2.5");
+				//$.fn.subwayMap("moveToStation", "0150", "1.5");
+				break;
+			}
+		}
+
+	
+	}, 500);
+
+});
+$(document).ready(function(){
+	
+	function checkMobile(){
+	
+	    var varUA = navigator.userAgent.toLowerCase(); //userAgent 값 얻기
+	 
+	    if ( varUA.indexOf('android') > -1) {
+	        //안드로이드
+	        return "android";
+	    } else if ( varUA.indexOf("iphone") > -1||varUA.indexOf("ipad") > -1||varUA.indexOf("ipod") > -1 ) {
+	        //IOS
+	        return "ios";
+	    } else {
+	        //아이폰, 안드로이드 외
+	        return "other";
+	    }
+	    
+	}
+
+
+	var device = checkMobile();
+	if(device == "ios") {
+		$("#pop49").css("display", "none");
+	} else if (device == "android") {
+		$("#pop48").css("display", "none");
+	} else {
+		$("#pop47").css("display", "none");
+	}
+	
+	// 동시통역 시스템용
+	const urlParams = new URL(location.href).searchParams;
+	const sysType = urlParams.get("systype");
+	const color = urlParams.get("color");
+	if (sysType == "T") {
+		$("#pop47").css("display", "none");
+		$(".searchImg").css("display", "none");
+		
+		if(color == "black1") {
+			$(".mapWrap").css("background", "#222");
+			$(".label-group").css("fill", "white");
+		} else if(color == "black2") {
+			$(".mapWrap").css("background", "#444");
+			$(".label-group").css("fill", "white");
+		} else if(color == "white1") {
+			$(".mapWrap").css("background", "#fff");
+		} else if(color == "white2") {
+			$(".mapWrap").css("background", "#ddd");
+		} else {
+			$(".mapWrap").css("background", "#ddd");
+		}
+		
+		
+		$(".mapWrap").css("top", "70px");
+		$(".side").css("top", "70px");
+		$(".header").css("display", "none");
+		$(".footer").css("display", "none");
+		$(".side").css("bottom", "0px");
+		$(".side").css("display", "none");
+		$(".title-bar").css("display", "none");
+		$(".mapWrap").css("bottom", "0px");
+		$(".mapWrap").css("left", "0px");
+		$(".mapWrap").css("top", "0px");
+		// $(".system-t-logo").css("display", "block");
+		$(".system-t-exit").css("display", "block");
+		$(".window").css("background", "#585f71");
+		$(".window").css("color", "#fff");
+		$(".window").css("font-weight", "bold");
+		$(".wayInfo .trainOrder li .time").css("color", "#fff");
+		$(".wayInfo .trainOrder li .name").css("color", "#fff");
+		$(".window .popupContents .title").css("color", "#fff");
+		
+		if (sysType == "T") {
+			var stationNo = urlParams.get("tStation");
+			switch(stationNo) {
+				case "md": 
+					console.log("명동역");
+					$.fn.subwayMap("setMarkerCurrent", "0424"); 
+					break;
+				case "gn": 
+					console.log("강남역");
+					$.fn.subwayMap("setMarkerCurrent", "0222"); 
+					break;
+				case "gbg": 
+					console.log("경복궁역");
+					$.fn.subwayMap("setMarkerCurrent", "0317"); 
+					break;
+				case "gd": 
+					console.log("공덕역");
+					$.fn.subwayMap("setMarkerCurrent", "2530"); 
+					break;
+				case "ghm": 
+					console.log("광화문역");
+					$.fn.subwayMap("setMarkerCurrent", "2534"); break;
+				case "gpag": 
+					console.log("김포공항역");
+					$.fn.subwayMap("setMarkerCurrent", "2513"); break;
+				case "ejr1g":
+					console.log("을지로입구역");
+					$.fn.subwayMap("setMarkerCurrent", "0202"); break;
+				case "city": 
+					console.log("시청역");
+					$.fn.subwayMap("setMarkerCurrent", "0151"); break;
+				case "itw": 
+					console.log("이태원역");
+					$.fn.subwayMap("setMarkerCurrent", "2631"); break;
+				case "jn5g": 
+					console.log("종로5가");
+					$.fn.subwayMap("setMarkerCurrent", "0154"); break;
+				case "hiu": 
+					console.log("홍대입구역");
+					$.fn.subwayMap("setMarkerCurrent", "0239"); break;
+				case "yud":
+					$.fn.subwayMap("setMarkerCurrent", "2527"); break;
+				default: 
+					console.log("기본역");
+					$.fn.subwayMap("setMarkerCurrent", "0424"); 
+					//$.fn.subwayMap("moveToStation", "0150", "1.5");
+					break;
+			}
+		}
+	} 
+});
+</script>
+
+		<div class="popup pop5" id="pop47" style="display: none;">
+			<div class="pop-con">
+				<img src="/images/popup/app-popup-pc2.png" alt="PC" />
+			</div>
+			<div class="pop-fot">
+				<a href="javascript:closeWin();" class="btn-today-fot">Close</a>
+			</div>
+		</div>
+		<div class="popup pop5" id="pop48" style="display: none;">
+			<div class="pop-con">
+				<a
+					href="https://play.google.com/store/apps/details?id=com.seoulmetro.safety_keeper" /><img
+					src="/images/popup/app-popup-android2.png" alt="PC" /></a>
+			</div>
+			<div class="pop-fot">
+				<a href="javascript:closeWin();" class="btn-today-fot">Close</a>
+			</div>
+		</div>
+
+		<div class="popup pop5" id="pop49" style="display: none;">
+			<div class="pop-con">
+				<a
+					href="https://apps.apple.com/kr/app/%EB%98%90%ED%83%80%EC%A7%80%ED%95%98%EC%B2%A0/id1174757125" /><img
+					src="/images/popup/app-popup-ios2.png" alt="PC" /></a>
+			</div>
+			<div class="pop-fot">
+				<a href="javascript:closeWin();" class="btn-today-fot">Close</a>
+			</div>
+		</div>
+		<img src="/images/en/common/system-t-logo.png" class="system-t-logo"
+			style="display: none; position: fixed; top: 20px; left: 20px; z-index: 999;" />
+		<!-- 
+<div class="system-t-exit" style="padding: 20px 50px; background: #2f22ab; color: #fff; display:none; font-size:22px; font-weight:bold; border-radius: 40px; border:1px solid #fff; position:fixed; right:30px; bottom:30px; cursor:pointer;" onClick="window.close();">Exit</div>
+ -->
+		<div class="system-t-exit"
+			style="background: url('/common/resources/cyber/img/system-t-exit.png') no-repeat; width: 116px; height: 116px; display: none; position: fixed; right: 30px; bottom: 30px; cursor: pointer;"
+			onClick="window.close();"></div>
+
+</body>
+<script type="text/javascript"src="/common/resources/cyber/js/kioskSessionMgnt.js"></script>
+</html>
