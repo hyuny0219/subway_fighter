@@ -360,16 +360,18 @@
         if (!parts.length) continue;
         const d = parts.join('');
         mk('path', { d, class: 'sc-route-casing', 'stroke-width': 0.44 }, gRoute);
-        mk('path', { d, class: 'sc-route-line', stroke: l.line.color, 'stroke-width': 0.26 }, gRoute);
+        const missed = l.board === null; // 막차가 끊겨 탈 수 없는 구간은 점선
+        mk('path', { d, class: missed ? 'sc-route-line missed' : 'sc-route-line', stroke: l.line.color, 'stroke-width': 0.26 }, gRoute);
       }
       if (legs && legs.length) svg.classList.add('has-route');
-      const LABEL = { from: '출발', via: '경유', to: '도착' };
+      const LABEL = { from: '출발', via: '경유', to: '도착', cut: '막차 끊김' };
       for (const m of marks || []) {
         const p = pos[m.name];
         if (!p) continue;
         mk('circle', { cx: p[0], cy: p[1], r: 0.3, class: `sc-mark ${m.kind}`, 'stroke-width': 0.08 }, gMarks);
         const t = mk('text', { x: p[0], y: p[1] - 0.48, 'text-anchor': 'middle', class: `sc-mark-label ${m.kind}` }, gMarks);
-        t.textContent = `${LABEL[m.kind]} ${m.name.replace(/\(.*?\)/, '')}`;
+        t.textContent = `${LABEL[m.kind]} ${m.name.replace(/\(.*?\)/, '')}${m.note ? ` · ${m.note}` : ''}`;
+        if (m.note) t.classList.add('noted');
       }
     }
     /** 경로 전체가 보이게 */

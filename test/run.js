@@ -52,6 +52,19 @@ const fast = Route.plan(cap, '노원', '잠실', { mode: 'fast', dayType: 'weekd
 assert(few.transfers <= fast.transfers, '최소 환승');
 assert(Route.plan(cap, '강남', '서면').error, '다른 도시');
 assert(Route.plan(cap, '강남', '노원', { dayType: 'weekday', t: 25 * 60 }).lastTrainMissed, '막차 이후');
+{
+  const late = Route.plan(cap, '강남', '노원', { dayType: 'weekday', t: 25 * 60 });
+  assert(late.cut && late.cut.station === '강남' && late.cut.leg === 0, '막차 끊긴 역 표시');
+  assert(late.legs.every((l, i) => (i === 0 ? l.cut : l.afterCut) && l.board === null), '끊긴 뒤 구간은 탈 수 없음');
+  // 뒤 구간에서만 끊기는 경우: 첫 구간은 탈 수 있고 끊긴 곳까지 도착 시각이 있음
+  let mid = null;
+  for (let t = 23 * 60; t < 26 * 60 && !mid; t += 2) {
+    const q = Route.plan(cap, '강남', '서울역', { dayType: 'weekday', t });
+    if (q.cut && q.cut.leg > 0) mid = q;
+  }
+  assert(mid && mid.legs[0].board !== null && mid.cut.reachAt > 0, '중간 구간 막차 끊김');
+  assert(!Route.plan(cap, '강남', '노원', { dayType: 'weekday', t: 12 * 60 }).cut, '낮에는 끊김 없음');
+}
 // 경유: 같은 노선이면 갈아타지 않고 통과, 다른 노선이면 환승
 const v1 = Route.planVia(cap, ['강남', '역삼', '삼성'], { dayType: 'weekday', t: 8 * 60 });
 assert(v1.transfers === 0 && v1.legs[0].passVias.join() === '역삼', '경유 통과');

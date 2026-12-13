@@ -167,6 +167,7 @@
     let wait = 0;
     let walk = 0;
     let missed = false;
+    let cut = null; // 막차가 끊기는 곳 { leg, station, line, to, reachAt, lastTrain }
     for (const l of legs) {
       t += l.walkBefore;
       walk += l.walkBefore;
@@ -176,9 +177,15 @@
       l.official = Boolean(official);
       const next = times.find((x) => x >= t - 0.01);
       l.waitMin = 0;
-      if (next === undefined) {
+      if (missed) {
+        l.board = null; // 앞 구간에서 이미 막차가 끊김
+        l.afterCut = true;
+      } else if (next === undefined) {
         missed = true; // 막차 이후 — 대기 없이 운행 시간만 더함
         l.board = null;
+        l.cut = true;
+        l.lastTrain = times.length ? times[times.length - 1] : null;
+        cut = { leg: legs.indexOf(l), station: l.from, line: l.line, to: l.to, reachAt: t, lastTrain: l.lastTrain };
       } else {
         wait += next - t;
         l.waitMin = next - t;
@@ -208,6 +215,7 @@
       arriveAt: t,
       firstBoard: legs[0].board,
       lastTrainMissed: missed,
+      cut,
       official: legs.some((l) => l.official),
       stations: legs.reduce((s, l) => s + l.stops, 0),
       vias: list.slice(1, -1),

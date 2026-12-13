@@ -1259,7 +1259,7 @@
     }
     const nm = (e, ph) => (e ? `<b>${esc(e.name)}</b>` : `<i>${ph}</i>`);
     const vias = r.vias.length ? ` <span class="rm-via">경유 ${r.vias.length}</span>` : '';
-    const sum = p && !p.error ? ` · <b class="rm-time">${fmtDur(p.totalMin)}</b>` : '';
+    const sum = p && !p.error ? (p.cut ? ` · <b class="rm-time cut">막차 끊김</b>` : ` · <b class="rm-time">${fmtDur(p.totalMin)}</b>`) : '';
     bar.innerHTML = `<div class="rm-row"><span class="dot-from">출발</span>${nm(r.from, '선택')}${vias}<span class="rm-arrow">→</span><span class="dot-to">도착</span>${nm(r.to, '선택')}${sum}</div>
       <div class="rm-btns"><button data-x="clear" aria-label="출발·도착 지우기">✕</button><button data-x="open" class="go">길찾기 →</button></div>`;
     bar.hidden = false;
@@ -1306,22 +1306,32 @@
       if (l.walkBefore) steps.push(`<li class="walk">${esc(l.from)}에서 ${esc(l.line.name)}(으)로 환승 · 도보 약 ${l.walkBefore}분${l.waitMin ? ` · 대기 ${Math.round(l.waitMin)}분` : ''}</li>`);
       else if (i === 0 && l.waitMin >= 0.5) steps.push(`<li class="walk">첫 열차까지 대기 ${Math.round(l.waitMin)}분</li>`);
       const towards = /순환$/.test(l.towards) ? l.towards : `${l.towards} 방면`;
-      steps.push(`<li class="leg" style="--c:${l.line.color}" data-line="${l.line.id}" data-st="${esc(l.from)}">
+      if (l.cut) steps.push(`<li class="cut-here">${esc(l.from)}에서 막차가 끊겨요</li>`);
+      steps.push(`<li class="leg${l.cut || l.afterCut ? ' missed' : ''}" style="--c:${l.line.color}" data-line="${l.line.id}" data-st="${esc(l.from)}">
         <span class="lchip" style="background:${l.line.color}">${esc(l.line.name)}</span>
         <div class="leg-main"><b>${esc(l.from)} → ${esc(l.to)}</b>
           <div class="sub">${esc(towards)} · ${l.stops}개 역 · ${fmtDur(l.rideMin)}</div>
-          <div class="sub">${l.board !== null ? `${SD.fmt(l.board)} 탑승 → ${SD.fmt(l.arrive)} 도착` : '운행 종료 (막차 이후)'}</div>
+          <div class="sub${l.board === null ? ' cut' : ''}">${l.board !== null ? `${SD.fmt(l.board)} 탑승 → ${SD.fmt(l.arrive)} 도착` : l.cut ? `막차 끊김 · 오늘 막차 ${l.lastTrain != null ? SD.fmt(l.lastTrain) + ' 출발' : '없음'}` : '앞 구간 막차가 끊겨 탈 수 없어요'}</div>
           ${l.passVias && l.passVias.length ? `<div class="sub via-pass">경유 ${esc(l.passVias.join(', '))} (갈아타지 않고 통과)</div>` : ''}</div></li>`);
       if (p.vias.includes(l.to) && i + 1 < p.legs.length) steps.push(`<li class="walk via-stop">경유역 ${esc(l.to)}</li>`);
     });
     box.innerHTML = `
       <div class="route-sum">
-        <div class="big">${fmtDur(p.totalMin)}</div>
-        <div>${p.lastTrainMissed ? '<span class="err">막차가 끊긴 구간이 있어요</span>' : `<b>${SD.fmt(p.arriveAt)}</b> 도착 예정`}</div>
+        <div class="big${p.cut ? ' cut' : ''}">${p.cut ? '막차 끊김' : fmtDur(p.totalMin)}</div>
+        <div>${p.cut ? cutSummary(p) : `<b>${SD.fmt(p.arriveAt)}</b> 도착 예정`}</div>
         <div class="sub">탑승 ${fmtDur(p.rideMin)} · 대기 ${fmtDur(p.waitMin)} · 도보 ${p.walkMin}분 · 환승 ${p.transfers}회 · ${p.stations}개 역${p.vias.length ? ` · 경유 ${esc(p.vias.join(', '))}` : ''}</div>
       </div>
       <ol class="route-steps">${steps.join('')}</ol>
       <p class="note">※ 승차 시간은 평균 역간 소요시간으로 계산한 예상값이고, 열차 대기는 ${p.official ? '서울시 <b>공식 시간표</b>(가능한 구간) 또는 ' : ''}예상 시간표 기준입니다. 급행·실제 지연은 반영되지 않습니다. 구간을 누르면 노선도로 이동합니다.</p>`;
+  }
+  /** 막차가 끊기는 곳 요약: 어느 노선 어느 구간에서, 어디까지는 갈 수 있는지 */
+  function cutSummary(p) {
+    const c = p.cut;
+    const where = `<b>${esc(c.line.name)} ${esc(c.station)} → ${esc(c.to)}</b>`;
+    const reach = c.leg === 0
+      ? `${esc(c.station)}에서 탈 열차가 오늘은 끝났어요`
+      : `<b>${esc(c.station)}</b>까지는 ${SD.fmt(c.reachAt)} 도착할 수 있어요`;
+    return `<div class="cut-sum"><span class="err">${where} 구간에서 막차가 끊겨요</span><div class="sub">${reach}${c.lastTrain != null ? ` · 이 구간 막차 ${SD.fmt(c.lastTrain)}` : ''}</div></div>`;
   }
   $('routeResult').addEventListener('click', (e) => {
     const li = e.target.closest('.leg');
@@ -1410,10 +1420,7 @@
       routeMapCity = city.id;
     }
     const r = state.route;
-    const marks = [];
-    if (r.from) marks.push({ name: r.from.name, kind: 'from' });
-    r.vias.forEach((v) => marks.push({ name: v.name, kind: 'via' }));
-    if (r.to) marks.push({ name: r.to.name, kind: 'to' });
+    const marks = routeMarks(lastPlan);
     routeMap.showRoute(lastPlan ? lastPlan.legs : [], marks);
     fitRouteMap();
   }
@@ -1432,6 +1439,21 @@
     } else routeMap.fit();
   }
 
+  /** 노선도 위 표시: 출발·경유·도착 + 막차가 끊기는 역 */
+  function routeMarks(p) {
+    const r = state.route;
+    const marks = [];
+    if (r.from) marks.push({ name: r.from.name, kind: 'from' });
+    r.vias.forEach((v) => marks.push({ name: v.name, kind: 'via' }));
+    if (r.to) marks.push({ name: r.to.name, kind: 'to' });
+    if (p && p.cut) {
+      const same = marks.find((m) => m.name === p.cut.station);
+      if (same) same.note = '막차 끊김';
+      else marks.push({ name: p.cut.station, kind: 'cut' });
+    }
+    return marks;
+  }
+
   let lastPlan = null;
   function updateMapRoute(p) {
     lastPlan = p;
@@ -1440,10 +1462,7 @@
     const r = state.route;
     const rc = routeCity();
     if (!rc || rc.id !== mapRenderedCity) return netmap.clearRoute();
-    const marks = [];
-    if (r.from) marks.push({ name: r.from.name, kind: 'from' });
-    r.vias.forEach((v) => marks.push({ name: v.name, kind: 'via' }));
-    if (r.to) marks.push({ name: r.to.name, kind: 'to' });
+    const marks = routeMarks(lastPlan);
     netmap.showRoute(p ? p.legs : [], marks);
   }
 

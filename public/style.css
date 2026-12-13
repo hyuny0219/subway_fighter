@@ -227,7 +227,8 @@ input:focus, select:focus { outline: none; box-shadow: inset 0 0 0 2px var(--blu
 .route-opts { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .route-opts .seg-btns { flex: none; }
 .route-opts .seg-btns button { padding: 7px 12px; }
-.route-time { display: flex; gap: 6px; }
+.route-time { display: flex; gap: 6px; flex-wrap: wrap; min-width: 0; max-width: 100%; }
+.route-time input { min-width: 0; }
 .route-time select, .route-time input { padding: 9px 12px; border-radius: 12px; background-color: var(--card2); border: none; font-size: 14px; font-weight: 600; }
 .route-sum { margin-top: 12px; padding: 18px; background: var(--card); border-radius: var(--radius); }
 .route-sum .big { font-size: 28px; font-weight: 800; letter-spacing: -0.8px; }
@@ -238,6 +239,12 @@ input:focus, select:focus { outline: none; box-shadow: inset 0 0 0 2px var(--blu
 .route-steps li.leg { display: flex; gap: 10px; align-items: flex-start; border-left: 4px solid var(--c); background: var(--fill); margin: 6px 0; cursor: pointer; border-radius: 4px 12px 12px 4px; }
 .route-steps li.leg:hover { background: var(--card2); }
 .lchip { display: inline-block; color: #fff; font-size: 12px; font-weight: 700; border-radius: 999px; padding: 2px 9px; white-space: nowrap; vertical-align: 2px; }
+.route-steps li.leg.missed { background: var(--red-weak); opacity: .85; }
+.route-steps .sub.cut { color: var(--red); font-weight: 700; }
+.route-steps li.cut-here { color: var(--red); font-weight: 700; font-size: 14px; padding: 8px 12px 0; }
+.cut-sum .sub { color: var(--sub); font-size: 14px; margin-top: 3px; }
+.rm-time.cut { color: var(--red); }
+.route-sum .big.cut { color: var(--red); }
 .st-route { display: flex; gap: 8px; margin-top: 12px; }
 .st-route button { flex: 1; border: none; background: var(--blue-weak); color: var(--blue); border-radius: 12px; padding: 11px; cursor: pointer; font-size: 14px; font-weight: 700; }
 .st-route button#setTo { background: var(--red-weak); color: var(--red); }
@@ -282,6 +289,9 @@ input:focus, select:focus { outline: none; box-shadow: inset 0 0 0 2px var(--blu
 .sc-mark-label.from { fill: var(--blue); }
 .sc-mark-label.via { fill: var(--purple); }
 .sc-mark-label.to { fill: var(--red); }
+.sc-route-line.missed { stroke-dasharray: 0.3 0.28; stroke-linecap: butt; }
+.sc-mark.cut { fill: var(--text); }
+.sc-mark-label.cut, .sc-mark-label.noted { fill: var(--red); }
 .nm-controls { position: absolute; right: 10px; top: 10px; display: grid; gap: 0; z-index: 3; background: var(--card); border-radius: 12px; box-shadow: 0 2px 10px rgba(0, 23, 51, .1); overflow: hidden; }
 .nm-controls button { width: 40px; height: 40px; border: none; background: var(--card); font-size: 18px; cursor: pointer; color: var(--sub); }
 .nm-controls button + button { border-top: 1px solid var(--card2); }
@@ -343,7 +353,9 @@ input:focus, select:focus { outline: none; box-shadow: inset 0 0 0 2px var(--blu
 .route-map { height: 46vh; min-height: 300px; }
 .map-route-bar { position: absolute; left: 8px; right: 60px; bottom: 8px; z-index: 4; display: flex; align-items: center; gap: 8px; background: var(--card); border: none; border-radius: 16px; padding: 10px 12px; box-shadow: 0 8px 28px rgba(0, 23, 51, .16); }
 .map-route-bar[hidden] { display: none; }
-.map-route-bar .rm-row { flex: 1; min-width: 0; }
+.map-route-bar { flex-wrap: wrap; }
+.map-route-bar .rm-row { flex: 1 1 100%; min-width: 0; font-size: 15px; }
+.map-route-bar .rm-btns { margin-left: auto; }
 .map-route-bar .rm-btns button { padding: 8px 12px; font-size: 14px; }
 .map-route-bar .rm-btns .go { background: var(--blue); color: #fff; }
 
@@ -391,7 +403,7 @@ input:focus, select:focus { outline: none; box-shadow: inset 0 0 0 2px var(--blu
   #routeView .route-opts { gap: 6px; }
   #routeView .route-opts .seg-btns button { padding: 7px 9px; font-size: 13px; }
   .map-route-bar { left: 8px; right: 8px; bottom: 8px; }
-  .map-route-bar .rm-row { font-size: 14px; }
+  .map-route-bar .rm-row { font-size: 15px; }
   .car-box { height: 80px; }
   .car-box span { font-size: 9px; letter-spacing: -0.3px; }
 }
