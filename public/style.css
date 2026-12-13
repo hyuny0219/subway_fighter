@@ -185,7 +185,7 @@ body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; }
 .tt-table span.next { color: #111; background: #fbbf24; border-radius: 4px; text-align: center; font-weight: 800; }
 .tt-table span.past { color: #4b5563; }
 
-.foot { color: var(--muted); font-size: 12px; text-align: center; padding: 10px 16px 24px; }
+.foot { color: #4b5563; font-size: 10px; text-align: center; padding: 6px 16px 16px; }
 
 /* ---------- 길찾기 ---------- */
 .route-btn { border: 1px solid #334155; background: var(--card2); border-radius: 8px; padding: 5px 10px; cursor: pointer; font-weight: 700; }

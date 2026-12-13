@@ -1060,7 +1060,6 @@
     renderRoute();
     if (!state.route.from) setTimeout(() => $('routeFrom').focus(), 50);
   }
-  $('routeBtn').addEventListener('click', openRoute);
   $('routeBack').addEventListener('click', () => openMap(routeCity() ? routeCity().id : state.city));
   $('routeReset').addEventListener('click', () => {
     clearRoute();
@@ -1374,7 +1373,6 @@
         },
         onEmpty: hidePop,
         onZoomTap: hidePop,
-        onInteract: () => ($('nmHint').hidden = true),
       });
     }
     if (mapRenderedCity !== city.id) {
