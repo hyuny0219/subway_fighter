@@ -178,21 +178,8 @@
 
   function renderTrains() {
     const line = lineById[state.lineId];
-    const { trains, source, error } = currentTrains();
-    const badge = $('sourceBadge');
-    if (source === 'live') {
-      badge.className = 'badge live';
-      const age = Math.max(0, Math.round((Date.now() - state.live.at) / 1000));
-      badge.textContent = age < 45 ? '실시간' : `실시간 · ${age < 3600 ? Math.round(age / 60) + '분' : '1시간+'} 전`;
-      badge.title = '서울 열린데이터광장 실시간 열차 위치. 하루 1,000회 호출 한도에 맞춰 자동으로 갱신 간격을 조절합니다.';
-    } else {
-      badge.className = 'badge';
-      badge.textContent = error ? '예상 위치 (실시간 연결 실패)' : '예상 위치';
-      badge.title = error || '평균 배차 간격 기반 시뮬레이션입니다. 실제 열차 위치와 다를 수 있습니다.';
-    }
+    const { trains } = currentTrains();
     const dir = state.viewDir;
-    const visible = trains.filter((t) => t.dir === dir);
-    $('trainCount').textContent = `${dirLabel(line, dir)} 운행 중 ${visible.length}대 · 전체 ${trains.length}대`;
 
     const seen = new Set();
     lastTrains.clear();
@@ -1565,8 +1552,6 @@
 
   /* ---------- 시작 ---------- */
   function tick() {
-    const d = new Date(Date.now() + 9 * 3600 * 1000);
-    $('clock').textContent = `${d.toISOString().slice(11, 19)} KST`;
     const live = state.live && state.live.lineId === state.lineId && !state.live.error;
     if (!live) renderTrains();
   }
