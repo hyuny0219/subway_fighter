@@ -177,14 +177,18 @@
 
   function renderTrains() {
     const line = lineById[state.lineId];
-    const { trains } = currentTrains();
+    const { trains, source } = currentTrains();
     const dir = state.viewDir;
     // 운행하는 열차가 없으면 운행 종료/운행 전 안내
     const note = $('svcNote');
     if (!trains.length) {
-      const { min } = SD.nowKST();
+      const { min, dayType } = SD.nowKST();
       const first = SD.fmt(SD.firstDeparture(line));
-      note.innerHTML = min >= SD.firstDeparture(line) + 60
+      // 실시간은 비었는데 시간표상 운행 시간이면: 정보가 잠시 없는 것
+      const inService = source === 'live' && SD.simulateTrains(line, dayType, min).length > 0;
+      note.innerHTML = inService
+        ? `<b>지금은 실시간 열차 정보가 없어요</b><span>잠시 후 다시 확인해 주세요</span>`
+        : min >= SD.firstDeparture(line) + 60
         ? `<b>오늘 운행이 끝났어요</b><span>첫차는 ${first}부터 다녀요</span>`
         : `<b>아직 운행 전이에요</b><span>첫차는 ${first}부터 다녀요</span>`;
       note.hidden = false;
