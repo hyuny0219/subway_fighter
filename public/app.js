@@ -46,17 +46,17 @@
       (c) => `<button class="chip ${c.id === state.city ? 'active' : ''}" data-city="${c.id}">${esc(c.name)}</button>`
     ).join('');
   }
+  /** 노선별 화면의 노선 선택 목록 (현재 지역의 노선) */
   function renderLineChips() {
     const city = CITIES.find((c) => c.id === state.city);
-    $('lines').innerHTML = city.lines
-      .map(
-        (l) => `<button class="line-chip ${l.id === state.lineId ? 'active' : ''}" style="--c:${l.color}" data-line="${l.id}">
-          <span class="dot" style="background:${l.color}">${esc(l.short)}</span>${esc(l.name)}</button>`
-      )
+    $('lineSelect').innerHTML = city.lines
+      .map((l) => `<option value="${l.id}" ${l.id === state.lineId ? 'selected' : ''}>${esc(l.name)}</option>`)
       .join('');
-    const act = $('lines').querySelector('.active');
-    if (act) act.scrollIntoView({ block: 'nearest', inline: 'center' });
   }
+  $('lineSelect').addEventListener('change', (e) => {
+    const id = e.target.value;
+    selectLine(id, state.station && lineById[id].segments.some((s) => s.stations.includes(state.station)) ? state.station : null);
+  });
 
   $('cities').addEventListener('click', (e) => {
     const b = e.target.closest('[data-city]');
@@ -72,11 +72,6 @@
       saveHash();
     } else selectLine(city.lines[0].id, null);
   });
-  $('lines').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-line]');
-    if (b) selectLine(b.dataset.line, state.station && lineById[b.dataset.line].segments.some((s) => s.stations.includes(state.station)) ? state.station : null);
-  });
-
   function selectLine(lineId, station, opts) {
     const line = lineById[lineId];
     if (!(opts && opts.keepView)) setViewMode('line', true);

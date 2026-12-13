@@ -47,7 +47,7 @@ body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; }
 .cities, .lines {
   display: flex; gap: 8px; overflow-x: auto; padding: 10px 16px; scrollbar-width: thin;
 }
-.cities { padding-bottom: 0; }
+.cities { padding-bottom: 10px; }
 .chip {
   flex: none; border: 1px solid #334155; background: var(--card2); border-radius: 999px;
   padding: 6px 14px; cursor: pointer; white-space: nowrap;
@@ -82,6 +82,7 @@ body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; }
 .map-pane { background: var(--card); border-radius: 14px; padding: 14px; min-width: 0; }
 .map-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .map-head h1 { font-size: 20px; margin: 0; }
+.line-select { margin-left: auto; padding: 6px 8px; border-radius: 8px; background: var(--card2); border: 1px solid #374151; font-size: 14px; max-width: 46%; }
 .badge { font-size: 12px; padding: 3px 8px; border-radius: 6px; background: #334155; }
 .badge.live { background: #dc2626; color: #fff; }
 .badge.live::before { content: '● '; animation: blink 1.2s infinite; }
