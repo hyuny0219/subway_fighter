@@ -13,7 +13,7 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="icons/icon-180.png" />
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="style.css?v=__V__" />
 </head>
 <body>
   <header class="top">
@@ -173,17 +173,17 @@
     실시간 위치·도착·공식 시간표: 서울 열린데이터광장 (수도권, API 키 설정 시) · 역 좌표: 공공데이터포털 전국도시철도역사정보표준데이터 · 그 외는 평균 배차 기반 <b>예상</b> 정보입니다.
   </footer>
 
-  <script src="config.js"></script>
-  <script src="data.js"></script>
-  <script src="schematic.js"></script>
-  <script src="schedule.js"></script>
-  <script src="route.js"></script>
-  <script src="congestion.js"></script>
-  <script src="netmap.js"></script>
-  <script src="app.js"></script>
+  <script src="config.js?v=__V__"></script>
+  <script src="data.js?v=__V__"></script>
+  <script src="schematic.js?v=__V__"></script>
+  <script src="schedule.js?v=__V__"></script>
+  <script src="route.js?v=__V__"></script>
+  <script src="congestion.js?v=__V__"></script>
+  <script src="netmap.js?v=__V__"></script>
+  <script src="app.js?v=__V__"></script>
   <script>
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-      navigator.serviceWorker.register('sw.js').catch(() => {});
+      navigator.serviceWorker.register('sw.js?v=__V__').catch(() => {});
     }
   </script>
 </body>
