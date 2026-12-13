@@ -32,7 +32,7 @@ npm start                                   # 실시간 위치·도착 + 공식 
 | --- | --- | --- |
 | `SEOUL_API_KEY` | 인증키 신청 → **실시간 지하철** 인증키 | 실시간 열차 위치·도착 (`swopenapi.seoul.go.kr`) |
 | `SEOUL_OPENAPI_KEY` | 인증키 신청 → **일반 인증키** | 공식 시간표: 「서울시 지하철역 정보」(역 코드) + 「서울시 역코드로 지하철역별 열차 시간표 정보 검색」 (`openapi.seoul.go.kr:8088`) |
-| `SK_OPEN_API_KEY` (선택) | [SK open API](https://openapi.sk.com) 가입 → 앱 생성 → **지하철 혼잡도** 상품 사용 신청 → 앱의 **appKey** | 칸별 혼잡도. 실시간(`/puzzle/subway/congestion/rltm/trains/…`)은 상품에 따라 별도 승인이 필요할 수 있고, 통계(`/puzzle/subway/congestion/stat/car/stations/{역번호}`, 실패 시 `/transit/puzzle/subway/congestion/stat/car`)는 역번호를 위해 `SEOUL_OPENAPI_KEY` 도 함께 쓰면 좋습니다. 사용량·요금은 SK 사이트에서 확인 |
+| `SK_OPEN_API_KEY` (선택) | [SK open API](https://openapi.sk.com) 가입 → 앱 생성 → **지하철 혼잡도** 상품 사용 신청 → 앱의 **appKey** | 칸별 혼잡도. 실시간(`/puzzle/subway/congestion/rltm/trains/…`)은 상품에 따라 별도 승인이 필요할 수 있고, 통계(`/puzzle/subway/congestion/stat/car/stations/{역번호}`, 실패 시 `/transit/puzzle/subway/congestion/stat/car`)는 역번호를 위해 `SEOUL_OPENAPI_KEY` 도 함께 쓰면 좋습니다. 사용량·요금은 SK 사이트에서 확인. **Free 플랜은 월 10회**라, 서버가 월 사용량을 세어 한도를 넘기지 않고(`SK_MONTHLY_LIMIT`, 기본 10), 받은 통계는 30일 저장하며, 저장된 통계가 없으면 화면의 「SK 통계로 보기」 버튼을 누를 때만 호출합니다. 실시간은 기본으로 꺼져 있습니다(`SK_REALTIME=on`). |
 
 키는 프로젝트 폴더의 `.env` 파일에 넣어도 됩니다 (git 에 올라가지 않음). 개발 중에는 `npm run dev` 로 실행하면 파일 수정 시 서버가 자동 재시작됩니다.
 

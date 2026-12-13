@@ -59,7 +59,7 @@
     const len = Math.max(1, seg.stations.length - 1);
     const along = Math.sin(Math.PI * Math.min(1, Math.max(0, train.pos / len))); // 노선 가운데일수록 붐빔
     const lf = line.city === 'capital' ? LINE_FACTOR[line.id] || 0.9 : 0.7;
-    const base = timeBase(min, dayType) * lf * (0.65 + 0.45 * along);
+    const base = timeBase(min, dayType) * 0.8 * lf * (0.65 + 0.45 * along); // SK 실측(강남 평일 8시 ≈ 130%)에 맞춘 배율
     const rnd = seeded(`${line.id}:${train.trainNo}:${Math.floor(min / 10)}`);
     const cars = [];
     for (let i = 0; i < n; i++) {

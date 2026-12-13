@@ -96,30 +96,22 @@ console.log('OK — 칸별 혼잡도 추정');
   assert(!r4.body.ok && r4.body.quota && calls === 1, '한도 초과');
   console.log('OK — 실시간 호출 한도 관리');
 
-  // SK 칸 혼잡도: 열차번호 변환, 헤더, 응답 파싱
+  // SK 실시간 칸 혼잡도: 기본은 꺼짐(호출 없음), 켜면 열차번호 그대로 1회 호출
   let seen = null;
+  const okBody = () => new Response(JSON.stringify({ success: true, data: { congestionResult: { congestionTrain: '90', congestionCar: '50|80|120|160', congestionType: 1 } } }));
+  const off = core.createApi({ skKey: 'sk', fetch: async () => { throw new Error('호출되면 안 됨'); } });
+  const o = await off.handle('/api/congestion', new URLSearchParams({ line: '2', train: '2201' }));
+  assert(!o.body.ok && o.body.disabled, '실시간 기본 꺼짐');
   const sk = core.createApi({
     skKey: 'sk',
+    skRealtime: 'on',
     fetch: async (url, opt) => {
       seen = { url, key: opt.headers.appKey };
-      return new Response(JSON.stringify({ success: true, data: { congestionResult: { congestionTrain: '90', congestionCar: '50|80|120|160', congestionType: 1 } } }));
+      return okBody();
     },
   });
-  const c = await sk.handle('/api/congestion', new URLSearchParams({ line: '2', train: '2201' }));
-  assert(c.body.ok && c.body.cars.join() === '50,80,120,160' && seen.url.endsWith('/trains/2/2201') && seen.key === 'sk', 'SK 혼잡도');
-  // 열차번호를 그대로 먼저, 실패(-101)하면 "노선+끝3자리" 로 재시도
-  const tried = [];
-  const sk2 = core.createApi({
-    skKey: 'sk',
-    fetch: async (url) => {
-      const tr = url.split('/').pop();
-      tried.push(tr);
-      if (tr === '2215') return new Response(JSON.stringify({ success: true, data: { congestionResult: { congestionCar: '10|20', congestionTrain: '15' } } }));
-      return new Response(JSON.stringify({ success: false, code: -101, msg: `Invalid train request line:2 trainY:${tr}.` }), { status: 400 });
-    },
-  });
-  const c2 = await sk2.handle('/api/congestion', new URLSearchParams({ line: '2', train: '3215' }));
-  assert(c2.body.ok && tried.join() === '3215,2215' && c2.body.trainY === '2215', 'SK 열차번호 재시도 ' + tried);
+  const c = await sk.handle('/api/congestion', new URLSearchParams({ line: '2', train: '3215' }));
+  assert(c.body.ok && c.body.cars.join() === '50,80,120,160' && seen.url.endsWith('/trains/2/3215') && seen.key === 'sk', 'SK 실시간');
   console.log('OK — SK 칸 혼잡도 중계');
 
   // SK 통계 칸 혼잡도: FR_CODE 경로 실패 시 노선명·역명 경로로
@@ -139,6 +131,34 @@ console.log('OK — 칸별 혼잡도 추정');
   assert(urls[0].includes('routeNm=2%ED%98%B8%EC%84%A0') && urls[0].includes('stationNm=%EA%B0%95%EB%82%A8%EC%97%AD'), urls[0]);
   const bad = await st.handle('/api/congestion/stat', new URLSearchParams({ line: 'ar', station: '서울역', dow: 'FRI', hh: '08' }));
   assert(!bad.body.ok, '공항철도는 미지원');
+  // 한 번 받은 통계는 저장해 두고 다시 호출하지 않음
+  const n0 = urls.length;
+  const again = await st.handle('/api/congestion/stat', new URLSearchParams({ line: 's2', station: '강남', dow: 'FRI', hh: '08', cachedOnly: '1' }));
+  assert(again.body.ok && again.body.cached && urls.length === n0, '저장된 통계 재사용');
+
+  // 월 사용량: cachedOnly 는 호출 없이 notCached, 한도(2회)를 넘으면 호출하지 않음
+  let calls2 = 0;
+  const lim = core.createApi({
+    skKey: 'sk',
+    skMonthlyLimit: 2,
+    fetch: async () => {
+      calls2++;
+      return new Response(JSON.stringify({ status: { code: '00' }, contents: { stat: [] } }));
+    },
+  });
+  const q = (station, extra) => lim.handle('/api/congestion/stat', new URLSearchParams({ line: 's2', station, dow: 'MON', hh: '09', ...extra }));
+  const nc = await q('역삼', { cachedOnly: '1' });
+  assert(nc.body.notCached && calls2 === 0 && nc.body.usage.left === 2, 'cachedOnly');
+  await q('역삼');
+  await q('선릉');
+  const over = await q('삼성');
+  assert(!over.body.ok && over.body.quota && calls2 === 2 && over.body.usage.left === 0, '월 한도 ' + calls2);
+  // SK 가 한도 초과로 거절하면 이번 달은 더 부르지 않음
+  let calls3 = 0;
+  const rej = core.createApi({ skKey: 'sk', skMonthlyLimit: 100, fetch: async () => (calls3++, new Response(JSON.stringify({ msg: 'API quota exceeded' }), { status: 429 })) });
+  await rej.handle('/api/congestion/stat', new URLSearchParams({ line: 's2', station: '역삼', dow: 'MON', hh: '09' }));
+  const rj2 = await rej.handle('/api/congestion/stat', new URLSearchParams({ line: 's2', station: '선릉', dow: 'MON', hh: '09' }));
+  assert(rj2.body.quota && calls3 === 1, 'SK 한도 거절 후 중단');
   console.log('OK — SK 통계 칸 혼잡도 중계');
 })().catch((e) => {
   console.error(e);

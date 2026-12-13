@@ -204,6 +204,7 @@ body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; }
 .train-meta b { color: var(--text); }
 .sub-h { font-size: 15px; margin: 16px 0 8px; }
 .cong-sum { font-size: 14px; margin-bottom: 10px; }
+.spend-btn { width: 100%; margin: 4px 0 6px; padding: 9px; border-radius: 9px; border: 1px solid #1d4ed8; background: #1e3a8a; color: #dbeafe; font-weight: 700; cursor: pointer; }
 .cars { display: flex; gap: 4px; overflow-x: auto; padding-bottom: 4px; }
 .car { flex: 1 0 30px; min-width: 30px; text-align: center; }
 .car-box { position: relative; height: 90px; border: 2px solid #475569; border-radius: 7px; background: #0b1220; overflow: hidden; }

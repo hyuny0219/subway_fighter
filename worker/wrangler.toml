@@ -8,6 +8,10 @@ compatibility_date = "2025-06-01"
 # 이 주소에서 온 요청만 허용 (쉼표로 여러 개). localhost 는 항상 허용.
 ALLOWED_ORIGINS = "https://hyuny0219.github.io"
 SEOUL_API_DAILY_LIMIT = "1000"
+# SK open API 지하철 혼잡도: Free 플랜은 월 10회. 유료 플랜이면 늘리세요.
+SK_MONTHLY_LIMIT = "10"
+# SK 실시간 열차 칸 혼잡도 (별도 승인 필요). 승인되면 "on"
+SK_REALTIME = "off"
 
 # 하루 호출 수 집계용. id 가 없으면 첫 배포 때 Wrangler 가 자동으로 만들어 줍니다.
 [[kv_namespaces]]

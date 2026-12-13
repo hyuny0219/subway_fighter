@@ -40,6 +40,20 @@ function workerStore(env) {
         /* 캐시를 못 써도 동작에는 지장 없음 */
       }
     },
+    // 오래 보관할 값 (SK 월 사용량, 통계 칸 혼잡도): KV
+    async getP(key) {
+      if (!kv) return mem.getP(key);
+      const v = await mem.get('p:' + key);
+      if (v) return v;
+      const k = await kv.get('p:' + key, 'json');
+      if (k) await mem.put('p:' + key, k, 300);
+      return k;
+    },
+    async putP(key, value, ttlSec) {
+      await mem.put('p:' + key, value, Math.min(ttlSec, 300));
+      if (kv) await kv.put('p:' + key, JSON.stringify(value), { expirationTtl: Math.max(60, Math.round(ttlSec)) });
+      else await mem.putP(key, value, ttlSec);
+    },
     async getUsage(day) {
       if (!kv) return mem.getUsage(day);
       const u = await kv.get('usage:' + day, 'json');
@@ -91,6 +105,8 @@ export default {
         openApiBase: env.SEOUL_OPENAPI_BASE,
         dailyLimit: env.SEOUL_API_DAILY_LIMIT,
         skKey: env.SK_OPEN_API_KEY,
+        skMonthlyLimit: env.SK_MONTHLY_LIMIT,
+        skRealtime: env.SK_REALTIME,
         store: workerStore(env),
       });
     }

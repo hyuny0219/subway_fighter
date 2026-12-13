@@ -35,6 +35,8 @@ const apiReady = import('./api/core.mjs').then((core) => ({
     dailyLimit: process.env.SEOUL_API_DAILY_LIMIT,
     skKey: process.env.SK_OPEN_API_KEY,
     skBase: process.env.SK_OPEN_API_BASE,
+    skMonthlyLimit: process.env.SK_MONTHLY_LIMIT,
+    skRealtime: process.env.SK_REALTIME,
   }),
 }));
 

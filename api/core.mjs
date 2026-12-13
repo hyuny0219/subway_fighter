@@ -53,6 +53,13 @@ export function memoryStore() {
     async getUsage(day) {
       return usage && usage.day === day ? { ...usage } : { day, count: 0, lastCall: 0 };
     },
+    // 오래 보관할 값 (Worker 에서는 KV). Node 서버는 메모리.
+    async getP(key) {
+      return this.get('p:' + key);
+    },
+    async putP(key, value, ttlSec) {
+      return this.put('p:' + key, value, ttlSec);
+    },
     async putUsage(u) {
       usage = { ...u };
     },
@@ -76,6 +83,10 @@ export function createApi(cfg) {
   const OPENAPI_BASE = cfg.openApiBase || 'http://openapi.seoul.go.kr:8088';
   const SK_KEY = (cfg.skKey || '').trim();
   const SK_BASE = cfg.skBase || 'https://apis.openapi.sk.com';
+  // SK 무료 플랜은 월 10회. 한도를 넘기지 않도록 이번 달 호출 수를 센다.
+  const SK_MONTHLY_LIMIT = Number(cfg.skMonthlyLimit) || 10;
+  // 실시간 열차 칸 혼잡도는 별도 승인이 필요해 기본은 끔 (SK_REALTIME=on 으로 켬)
+  const SK_REALTIME = String(cfg.skRealtime || '').toLowerCase() === 'on';
   const DAILY_LIMIT = Number(cfg.dailyLimit) || 1000;
   const RESERVE = Math.min(20, Math.floor(DAILY_LIMIT * 0.02)); // 오류 재시도 등 예비분
   const MIN_FRESH_MS = 30_000; // 같은 요청은 최소 30초간 공유
@@ -236,39 +247,62 @@ export function createApi(cfg) {
     return data;
   }
 
-  /* ---------- 실시간 칸별 혼잡도 (SK Open API) ---------- */
+  /* ---------- SK Open API 공통: 월 사용량 관리 ---------- */
+  const kstMonth = () => kstDay().slice(0, 7);
+  async function skUsage() {
+    const month = kstMonth();
+    const u = (await store.getP('sk:' + month)) || { month, count: 0, exhausted: false };
+    return u;
+  }
+  async function skUsageInfo() {
+    const u = await skUsage();
+    return { month: u.month, count: u.count, limit: SK_MONTHLY_LIMIT, left: u.exhausted ? 0 : Math.max(0, SK_MONTHLY_LIMIT - u.count), realtime: SK_REALTIME };
+  }
+  const QUOTA_MSG = () => `SK 혼잡도 API 이번 달 사용량(${SK_MONTHLY_LIMIT}회)을 모두 썼습니다. 다음 달 1일에 초기화됩니다.`;
+  /** 한도 안에서만 호출. 한도면 null */
+  async function skFetch(url) {
+    const u = await skUsage();
+    if (u.exhausted || u.count >= SK_MONTHLY_LIMIT) return null;
+    u.count++;
+    await store.putP('sk:' + u.month, u, 40 * 24 * 3600);
+    const r = await fetchJson(url, 8000, { appKey: SK_KEY, Accept: 'application/json' });
+    const b = r.body || {};
+    const msg = String(b.msg || b.message || (b.status && b.status.message) || b.error || '');
+    // SK 가 한도 초과로 거절하면 이번 달은 더 부르지 않음
+    if (r.status === 429 || /quota|limit|exceed|초과|한도|사용량/i.test(msg)) {
+      u.exhausted = true;
+      await store.putP('sk:' + u.month, u, 40 * 24 * 3600);
+      r.quota = true;
+    }
+    return r;
+  }
+
+  /* ---------- 실시간 칸별 혼잡도 (SK Open API, 별도 승인 필요) ---------- */
   async function congestion(lineNum, trainNo) {
+    if (!SK_REALTIME) return { ok: false, disabled: true, error: 'SK 실시간 칸 혼잡도가 꺼져 있습니다 (SK_REALTIME=on 으로 켬).' };
     const line = String(lineNum || '').replace(/[^0-9]/g, '');
     const digits = String(trainNo || '').replace(/[^0-9]/g, '');
     if (!line || !digits) return { ok: false, error: 'line, train 파라미터가 필요합니다.' };
-    // SK 열차번호(trainY): 서울시 실시간 API 의 열차번호를 그대로 쓰는 것이 기본.
-    // 안 맞으면 "노선번호 + 끝 3자리" 형식으로 한 번 더 시도한다.
-    const candidates = [...new Set([digits, line + String(Number(digits) % 1000).padStart(3, '0')])];
     const key = `cg:${line}:${digits}`;
     const hit = await store.get(key);
     if (hit) return hit;
+    // SK 열차번호(trainY) = 서울시 실시간 API 의 열차번호 (사용량을 아끼려고 형식 재시도는 하지 않음)
+    const r = await skFetch(`${SK_BASE}/puzzle/subway/congestion/rltm/trains/${line}/${digits}`);
+    if (!r) return { ok: false, quota: true, error: QUOTA_MSG() };
+    const body = r.body || {};
+    const res = body.data && body.data.congestionResult;
     let data;
-    for (const trainY of candidates) {
-      const { status, body } = await fetchJson(
-        `${SK_BASE}/puzzle/subway/congestion/rltm/trains/${line}/${trainY}`,
-        8000,
-        { appKey: SK_KEY, Accept: 'application/json' }
-      );
-      const r = body && body.data && body.data.congestionResult;
-      if (body && body.success !== false && r) {
-        const cars = String(r.congestionCar || '')
-          .split('|')
-          .map((x) => x.trim())
-          .filter((x) => x !== '')
-          .map(Number);
-        data = { ok: true, trainY, cars: cars.every((x) => Number.isFinite(x)) ? cars : [], train: Number(r.congestionTrain) || null, type: r.congestionType ?? null, at: Date.now() };
-        break;
-      }
-      data = { ok: false, trainY, tried: candidates, error: (body && (body.msg || body.message || body.error)) || `HTTP ${status}`, code: body && body.code };
-      // 열차를 못 찾은 경우(-101 등)만 다음 형식으로 재시도. 인증·한도 오류는 바로 중단
-      if (status === 401 || status === 403 || status === 429) break;
+    if (body.success !== false && res) {
+      const cars = String(res.congestionCar || '')
+        .split('|')
+        .map((x) => x.trim())
+        .filter((x) => x !== '')
+        .map(Number);
+      data = { ok: true, trainY: digits, cars: cars.every((x) => Number.isFinite(x)) ? cars : [], train: Number(res.congestionTrain) || null, type: res.congestionType ?? null, at: Date.now() };
+    } else {
+      data = { ok: false, trainY: digits, quota: r.quota, error: body.msg || body.message || `HTTP ${r.status}`, code: body.code };
     }
-    await store.put(key, data, data.ok ? 60 : 120); // 같은 열차는 1분간 공유
+    await store.put(key, data, data.ok ? 60 : 600);
     return data;
   }
 
@@ -276,13 +310,16 @@ export function createApi(cfg) {
   const SK_ROUTE_NM = { s1: '1호선', s2: '2호선', s3: '3호선', s4: '4호선', s5: '5호선', s6: '6호선', s7: '7호선', s8: '8호선', s9: '9호선', sbd: '신분당선' };
   const DOWS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
 
-  async function skStatCar(lineId, station, dow, hh) {
+  async function skStatCar(lineId, station, dow, hh, cachedOnly) {
     const routeNm = SK_ROUTE_NM[lineId];
     if (!routeNm) return { ok: false, error: '통계 칸 혼잡도는 수도권 1~9호선·신분당선만 제공됩니다.' };
     if (!DOWS.includes(dow) || !/^(0[5-9]|1\d|2[0-3])$/.test(hh)) return { ok: false, error: 'dow(MON~SUN), hh(05~23) 가 필요합니다.' };
     const key = `cs:${lineId}:${normName(station)}:${dow}:${hh}`;
-    const hit = await store.get(key);
-    if (hit) return hit;
+    const hit = await store.getP(key); // 통계는 분기 단위로 바뀌므로 30일 보관
+    if (hit) return { ...hit, cached: true };
+    const err = await store.get(key + ':err');
+    if (err) return { ...err, usage: await skUsageInfo() };
+    if (cachedOnly) return { ok: false, notCached: true, usage: await skUsageInfo() };
 
     // 1) 역번호(FR_CODE) 방식 (SK 「지하철 혼잡도」 상품) → 2) 노선명·역명 방식 (TMAP 대중교통 상품)
     const urls = [];
@@ -292,15 +329,18 @@ export function createApi(cfg) {
       } catch {
         /* 역 코드 조회 실패 시 2) 만 시도 */
       }
-      for (const fr of (frCodes[lineId] || {})[normName(station)] || []) {
+      for (const fr of ((frCodes[lineId] || {})[normName(station)] || []).slice(0, 1)) {
         urls.push(`${SK_BASE}/puzzle/subway/congestion/stat/car/stations/${encodeURIComponent(fr)}?dow=${dow}&hh=${hh}`);
       }
     }
-    urls.push(`${SK_BASE}/transit/puzzle/subway/congestion/stat/car?routeNm=${encodeURIComponent(routeNm)}&stationNm=${encodeURIComponent(normName(station) + '역')}&dow=${dow}&hh=${hh}`);
+    // 사용량을 아끼려고 한 가지 방식만 호출: 역번호를 알면 1), 모르면 2)
+    if (!urls.length) urls.push(`${SK_BASE}/transit/puzzle/subway/congestion/stat/car?routeNm=${encodeURIComponent(routeNm)}&stationNm=${encodeURIComponent(normName(station) + '역')}&dow=${dow}&hh=${hh}`);
 
     let data = null;
     for (const url of urls) {
-      const { status, body } = await fetchJson(url, 8000, { appKey: SK_KEY, Accept: 'application/json' });
+      const r = await skFetch(url);
+      if (!r) return { ok: false, quota: true, error: QUOTA_MSG(), usage: await skUsageInfo() };
+      const { status, body } = r;
       const st = body && body.status;
       const c = body && body.contents;
       if (st && String(st.code) === '00' && c && Array.isArray(c.stat)) {
@@ -319,23 +359,24 @@ export function createApi(cfg) {
         };
         break;
       }
-      data = { ok: false, error: (st && st.message) || (body && (body.msg || body.message)) || `HTTP ${status}` };
-      if (status === 401 || status === 403 || status === 429) break;
+      data = { ok: false, quota: r.quota, error: (st && st.message) || (body && (body.msg || body.message)) || `HTTP ${status}` };
+      if (r.quota || status === 401 || status === 403 || status === 429) break;
     }
-    await store.put(key, data, data.ok ? 24 * 3600 : 600); // 통계는 하루, 실패는 10분 캐시
-    return data;
+    if (data.ok) await store.putP(key, data, 30 * 24 * 3600);
+    else await store.put(key + ':err', data, 600);
+    return { ...data, usage: await skUsageInfo() };
   }
 
   /** 경로 + 쿼리 → { status, body } */
   async function handle(pathname, params) {
     const fail = (e, what) => ({ status: 502, body: { ok: false, error: `${what} 호출 실패: ` + (e.name === 'AbortError' ? '시간 초과' : e.message) } });
     if (pathname === '/api/status') {
-      return { status: 200, body: { realtime: Boolean(API_KEY), timetable: Boolean(OPENAPI_KEY), congestion: Boolean(SK_KEY), usage: API_KEY ? await usageInfo() : null } };
+      return { status: 200, body: { realtime: Boolean(API_KEY), timetable: Boolean(OPENAPI_KEY), congestion: Boolean(SK_KEY), skUsage: SK_KEY ? await skUsageInfo() : null, usage: API_KEY ? await usageInfo() : null } };
     }
     if (pathname === '/api/congestion/stat') {
       if (!SK_KEY) return { status: 503, body: { ok: false, error: 'SK_OPEN_API_KEY 가 설정되지 않았습니다.' } };
       try {
-        return { status: 200, body: await skStatCar(params.get('line') || '', params.get('station') || '', params.get('dow') || '', params.get('hh') || '') };
+        return { status: 200, body: await skStatCar(params.get('line') || '', params.get('station') || '', params.get('dow') || '', params.get('hh') || '', params.get('cachedOnly') === '1') };
       } catch (e) {
         return fail(e, 'SK 통계 혼잡도 API');
       }

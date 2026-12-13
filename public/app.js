@@ -791,25 +791,42 @@
       mm: String(Math.floor(d.getUTCMinutes() / 10) * 10).padStart(2, '0'),
     };
   }
-  function getStat(q) {
-    const k = `${q.line}|${q.station}|${q.dow}|${q.hh}`;
+  /**
+   * SK 무료 플랜(월 10회)을 아끼려고: 먼저 서버에 저장된 통계만 묻고(호출 없음),
+   * 없으면 사용자가 「SK 통계 불러오기」를 눌렀을 때만 실제로 호출한다.
+   */
+  function statKey(q) {
+    return `${q.line}|${q.station}|${q.dow}|${q.hh}`;
+  }
+  function getStat(q, spend) {
+    const k = statKey(q);
     let e = statCache.get(k);
-    if (!e) {
-      e = { status: 'loading' };
-      statCache.set(k, e);
-      apiFetch(`/api/congestion/stat?line=${q.line}&station=${encodeURIComponent(q.station)}&dow=${q.dow}&hh=${q.hh}`)
-        .then((j) => {
-          if (!j.ok) throw new Error(j.error || 'SK 통계 혼잡도 오류');
-          Object.assign(e, { status: 'ok', data: j });
-        })
-        .catch((err) => {
-          Object.assign(e, { status: 'error', error: err.message });
-          setTimeout(() => statCache.delete(k), 5 * 60000);
-        })
-        .finally(() => state.trainKey && renderTrainPanel());
-    }
+    if (e && !(spend && e.status === 'notCached')) return e;
+    e = { status: 'loading' };
+    statCache.set(k, e);
+    apiFetch(`/api/congestion/stat?line=${q.line}&station=${encodeURIComponent(q.station)}&dow=${q.dow}&hh=${q.hh}${spend ? '' : '&cachedOnly=1'}`)
+      .then((j) => {
+        if (j.usage) state.skUsage = j.usage;
+        if (j.ok) Object.assign(e, { status: 'ok', data: j });
+        else if (j.notCached) Object.assign(e, { status: 'notCached' });
+        else if (j.quota) Object.assign(e, { status: 'quota', error: j.error });
+        else throw new Error(j.error || 'SK 통계 혼잡도 오류');
+      })
+      .catch((err) => {
+        Object.assign(e, { status: 'error', error: err.message });
+        setTimeout(() => statCache.delete(k), 5 * 60000);
+      })
+      .finally(() => state.trainKey && renderTrainPanel());
     return e;
   }
+  $('trainCong').addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-spend]');
+    if (!b) return;
+    const q = JSON.parse(b.dataset.spend);
+    getStat(q, true);
+    renderTrainPanel();
+  });
+
   /**
    * 직전 역(진입 방향)·급행 여부가 맞는 통계 중, 열차 행선지가 같은 것을 우선하고
    * 여러 개면 지금 10분대의 칸별 값을 평균한다.
@@ -871,8 +888,9 @@
     let cars = null;
     let source = '';
     let note = '';
-    const canLive = state.congestionAvailable && t.source === 'live' && skLineNum(line) && t.trainNo;
+    const canLive = state.congestionAvailable && state.skUsage && state.skUsage.realtime && t.source === 'live' && skLineNum(line) && t.trainNo;
     let liveNote = '';
+    let statButton = '';
     if (canLive) {
       const hit = congCache.get(`${skLineNum(line)}:${t.trainNo}`);
       if (!hit || (!hit.loading && Date.now() - hit.at >= 60000)) fetchCongestion(line, t);
@@ -909,8 +927,15 @@
               { MON: '월', TUE: '화', WED: '수', THU: '목', FRI: '금', SAT: '토', SUN: '일' }[q.dow]
             }요일 ${q.hh}:${pick.mm} 평균${pick.samples > 1 ? `(운행 계통 ${pick.samples}개 평균)` : ''}${pick.guess ? ' (방향 추정)' : ''}${e.data.period ? ` · 집계 ${e.data.period.replace(/(\d{4})(\d{2})(\d{2})/g, '$1.$2.$3')}` : ''}.`;
           }
+        } else if (e.status === 'notCached') {
+          const left = state.skUsage ? state.skUsage.left : null;
+          statButton = left === 0
+            ? `<p class="note">SK 혼잡도 API 이번 달 사용량을 모두 써서 통계를 새로 불러올 수 없어요.</p>`
+            : `<button class="spend-btn" data-spend='${esc(JSON.stringify(q))}'>📊 SK 통계로 보기 (${esc(q.station)}역 ${q.hh}시대${left !== null ? ` · 이번 달 남은 횟수 ${left}회` : ''})</button>`;
+        } else if (e.status === 'quota') {
+          liveNote = `${liveNote ? liveNote + ', ' : ''}SK 혼잡도 API 이번 달 사용량을 모두 써서`;
         } else if (e.status === 'error') {
-          liveNote = `${liveNote ? liveNote + ', ' : ''}SK 통계 혼잡도도 받지 못해 (${esc(e.error)})`;
+          liveNote = `${liveNote ? liveNote + ', ' : ''}SK 통계 혼잡도를 받지 못해 (${esc(e.error)})`;
         }
       }
     }
@@ -923,11 +948,12 @@
       cars = Congestion.estimate(line, t, min, dayType);
       source = 'est';
       note += '시간대·노선별 일반적인 패턴으로 계산한 <b>추정치</b>를 보여줍니다. 실제와 다를 수 있어요.';
+      if (statButton) note = (liveNote ? liveNote + ' ' : '') + '아직 불러온 SK 통계가 없어 <b>추정치</b>를 보여줍니다. 한 번 불러온 역·요일·시간대 통계는 30일간 저장돼 다시 쓰여요.';
     }
-    renderCars(cars, source, note);
+    renderCars(cars, source, note, statButton);
   }
 
-  function renderCars(cars, source, note) {
+  function renderCars(cars, source, note, extra) {
     const min = Math.min(...cars);
     const best = cars.map((v, i) => (v === min ? i + 1 : null)).filter(Boolean);
     const blocks = cars
@@ -946,7 +972,7 @@
         열차 평균 <b style="color:${lvAvg.color}">${avg}% ${lvAvg.label}</b> · 가장 여유로운 칸 <b>${best.join(', ')}번</b></div>
       <div class="cars">${blocks}</div>
       <div class="cong-legend">${Congestion.LEVELS.map((l, i) => `<span><i style="background:${l.color}"></i>${l.label} ${i === 3 ? `${Congestion.LEVELS[2].max + 1}%~` : `~${l.max}%`}</span>`).join('')}</div>
-      <p class="note">${note}</p>
+      <p class="note">${note}</p>${extra || ''}
       <p class="note">혼잡도 % = 정원 대비 탑승률(100% ≈ 정원만큼 탑승, 출근 시간엔 150%를 넘기도 함). 칸 번호 순서는 제공 데이터 기준입니다.</p>`;
   }
 
@@ -1164,6 +1190,7 @@
       state.realtimeAvailable = Boolean(j.realtime);
       state.timetableAvailable = Boolean(j.timetable);
       state.congestionAvailable = Boolean(j.congestion);
+      state.skUsage = j.skUsage || null;
     } catch {
       state.realtimeAvailable = false; // 정적 파일로 열었을 때
     }
