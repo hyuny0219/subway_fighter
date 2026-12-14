@@ -656,6 +656,7 @@ function layoutCity(city, o) {
       if (inter(a.A, a.B, b.A, b.B)) cross++;
     }
 
+  setLabelExtra(nodes, edgesOut.map((e) => [e.a, e.b, e.lines]));
   const lq = placeLabels(nodes, pieces, o.font || 0.34);
   return {
     w: r2((Math.max(...all.map((p) => p[0])) - minX - PAD) * SC + 2 * PAD),
@@ -667,16 +668,30 @@ function layoutCity(city, o) {
   };
 }
 
-/* 역 이름 자리: 0=오른쪽 1=왼쪽 2=위 3=아래 4=오른쪽위 5=오른쪽아래 6=왼쪽위 7=왼쪽아래 */
+/** 환승역 동그라미는 나란한 노선 수만큼 커지므로 이름을 그만큼 띄움 (netmap.js 와 같은 계산) */
+function setLabelExtra(nodes, edges) {
+  const maxPar = {};
+  for (const [a, b, lines] of edges) {
+    maxPar[a] = Math.max(maxPar[a] || 1, lines.length);
+    maxPar[b] = Math.max(maxPar[b] || 1, lines.length);
+  }
+  for (const n of nodes) n.extra = n.lines.size > 1 ? ((maxPar[n.name] || 1) - 1) * 0.19 * 0.5 : 0;
+}
+
+/* 역 이름 자리 (lp % 12): 0=오른쪽 1=왼쪽 2=위 3=아래 4=오른쪽위 5=오른쪽아래 6=왼쪽위 7=왼쪽아래
+ *  8=위(역에서 오른쪽으로) 9=위(역에서 왼쪽으로) 10=아래(오른쪽으로) 11=아래(왼쪽으로)
+ *  Math.floor(lp / 12): 역에서 떨어진 거리 단계 (netmap.js 와 맞춤) */
+const LABEL_GAPS = [0.25, 0.48, 0.72];
 function placeLabels(nodes, pieces, fs) {
-  const placed = [];
+  const NPOS = 12 * LABEL_GAPS.length;
   const boxOf = (n, p) => {
     const w = n.name.replace(/\(.*?\)/, '').length * fs * 0.98 + 0.05;
-    const h = fs * 1.15;
-    const g = p >= 8 ? 0.45 : 0.22; // 8~15: 조금 더 떨어진 자리
-    p %= 8;
-    const dx = [g, -g - w, -w / 2, -w / 2, g * 0.7, g * 0.7, -g * 0.7 - w, -g * 0.7 - w][p];
-    const dy = [-h / 2, -h / 2, -g - h, g, -g * 0.7 - h, g * 0.7, -g * 0.7 - h, g * 0.7][p];
+    const h = fs * 1.27;
+    const g = LABEL_GAPS[Math.floor(p / 12)] + (n.extra || 0);
+    p %= 12;
+    const e = 0.15; // 위·아래 정렬 자리에서 글자가 역을 넘어가는 정도
+    const dx = [g, -g - w, -w / 2, -w / 2, g * 0.75, g * 0.75, -g * 0.75 - w, -g * 0.75 - w, -e, e - w, -e, e - w][p];
+    const dy = [-h / 2, -h / 2, -g - h, g, -g * 0.75 - h, g * 0.75, -g * 0.75 - h, g * 0.75, -g - h, -g - h, g, g][p];
     return [n.x + dx, n.y + dy, n.x + dx + w, n.y + dy + h];
   };
   const hitBox = (b, x0, y0, x1, y1) => !(b[2] < x0 || b[0] > x1 || b[3] < y0 || b[1] > y1);
@@ -688,30 +703,63 @@ function placeLabels(nodes, pieces, fs) {
     }
     return false;
   };
-  const order = nodes.map((n, i) => i).sort((a, b) => nodes[b].lines.size - nodes[a].lines.size);
-  for (const i of order) {
-    const n = nodes[i];
-    let best = null;
-    for (let p = 0; p < 16; p++) {
+  // 자리마다 고정 비용(선·역과 겹침)은 한 번만 계산
+  const fixed = nodes.map((n) => {
+    const arr = [];
+    for (let p = 0; p < NPOS; p++) {
       const b = boxOf(n, p);
-      let cost = (p % 8 < 2 ? 0 : p % 8 < 4 ? 0.4 : 0.6) + (p >= 8 ? 1.5 : 0); // 좌우·가까운 자리를 선호
+      const d = p % 12;
+      let cost = (d < 2 ? 0 : d < 4 ? 0.4 : d < 8 ? 0.6 : 0.8) + Math.floor(p / 12) * 1.5; // 좌우·가까운 자리를 선호
       for (const pc of pieces) {
         const A = pc.A;
         const B = pc.B;
         if (Math.max(A.x, B.x) < b[0] - 0.1 || Math.min(A.x, B.x) > b[2] + 0.1 || Math.max(A.y, B.y) < b[1] - 0.1 || Math.min(A.y, B.y) > b[3] + 0.1) continue;
         if (segHits(b, A, B)) cost += 3;
       }
-      for (const m of nodes) if (m !== n && hitBox(b, m.x - 0.18, m.y - 0.18, m.x + 0.18, m.y + 0.18)) cost += 4;
-      for (const q of placed) if (hitBox(b, q[0], q[1], q[2], q[3])) cost += 14; // 이름끼리 겹침이 가장 나쁨
-      if (!best || cost < best.cost) best = { p, cost, b };
+      for (const m of nodes) if (m !== n && hitBox(b, m.x - 0.2, m.y - 0.2, m.x + 0.2, m.y + 0.2)) cost += 20;
+      arr.push({ b, cost });
     }
-    n.lp = best.p;
-    n.lb = best.b;
-    placed.push(best.b);
+    return arr;
+  });
+  // 가까운 역끼리만 비교 (이름이 닿을 수 있는 거리)
+  const near = nodes.map((n) => nodes.map((m, j) => j).filter((j) => nodes[j] !== n && Math.abs(nodes[j].x - n.x) < 6 && Math.abs(nodes[j].y - n.y) < 3));
+  const OVER = 100; // 이름끼리 겹침이 가장 나쁨
+  const cur = nodes.map(() => null);
+  const choose = (i) => {
+    let best = null;
+    for (let p = 0; p < NPOS; p++) {
+      const { b, cost: c0 } = fixed[i][p];
+      let cost = c0;
+      for (const j of near[i]) {
+        const q = cur[j];
+        if (q && hitBox(b, q[0], q[1], q[2], q[3])) cost += OVER;
+      }
+      if (!best || cost < best.cost - 1e-9) best = { p, cost, b };
+    }
+    return best;
+  };
+  // 1) 환승역부터 차례로  2) 모두 놓인 상태에서 하나씩 다시 골라 더 나아지지 않을 때까지
+  const order = nodes.map((n, i) => i).sort((a, b) => nodes[b].lines.size - nodes[a].lines.size);
+  for (const i of order) {
+    const best = choose(i);
+    nodes[i].lp = best.p;
+    cur[i] = best.b;
   }
+  for (let pass = 0; pass < 40; pass++) {
+    let changed = 0;
+    for (const i of order) {
+      const best = choose(i);
+      if (best.p !== nodes[i].lp) {
+        nodes[i].lp = best.p;
+        cur[i] = best.b;
+        changed++;
+      }
+    }
+    if (!changed) break;
+  }
+  nodes.forEach((n, i) => (n.lb = cur[i]));
   let overlaps = 0;
-  for (let i = 0; i < placed.length; i++)
-    for (let j = i + 1; j < placed.length; j++) if (hitBox(placed[i], placed[j][0], placed[j][1], placed[j][2], placed[j][3])) overlaps++;
+  for (let i = 0; i < cur.length; i++) for (const j of near[i]) if (j > i && hitBox(cur[i], cur[j][0], cur[j][1], cur[j][2], cur[j][3])) overlaps++;
   let covers = 0;
   for (const n of nodes) for (const m of nodes) if (m !== n && hitBox(n.lb, m.x - 0.12, m.y - 0.12, m.x + 0.12, m.y + 0.12)) covers++;
   return { overlaps, covers };
@@ -738,6 +786,38 @@ const CITY_OPTS = {
   daejeon: {},
   gwangju: {},
 };
+
+const HEADER = '/* 공식 노선도 스타일 배치 — tools/build-schematic.js 로 생성 (단위: 역간 거리 약 1). nodes: 역 → [x, y, 이름 위치], edges: [역A, 역B, 노선들, 꺾임점들] */\n';
+
+// SC_LABELS=1: 배치는 그대로 두고 역 이름 자리만 다시 고름 (몇 초)
+if (process.env.SC_LABELS) {
+  require('../public/schematic.js');
+  const cur = window.SUBWAY_SCHEMATIC;
+  for (const city of CITIES) {
+    const S = cur[city.id];
+    const linesAt = new Map();
+    for (const l of city.lines) for (const sg of l.segments) for (const st of sg.stations) {
+      if (!linesAt.has(st)) linesAt.set(st, new Set());
+      linesAt.get(st).add(l.id);
+    }
+    const nodes = Object.entries(S.nodes).map(([name, v]) => ({ name, x: v[0], y: v[1], lines: linesAt.get(name) || new Set() }));
+    const by = new Map(nodes.map((n) => [n.name, n]));
+    const pieces = [];
+    for (const [a, b, , bends] of S.edges) {
+      const seq = [[by.get(a).x, by.get(a).y], ...(bends || []), [by.get(b).x, by.get(b).y]];
+      for (let i = 0; i + 1 < seq.length; i++) pieces.push({ A: { x: seq[i][0], y: seq[i][1] }, B: { x: seq[i + 1][0], y: seq[i + 1][1] } });
+    }
+    setLabelExtra(nodes, S.edges);
+    const before = S.stats.labelOverlaps;
+    const lq = placeLabels(nodes, pieces, 0.34);
+    for (const n of nodes) S.nodes[n.name] = [n.x, n.y, n.lp];
+    S.stats.labelOverlaps = lq.overlaps;
+    S.stats.labelCovers = lq.covers;
+    console.log(`${city.name}: 이름겹침 ${before} → ${lq.overlaps}, 이름이 역 가림 ${lq.covers}`);
+  }
+  if (!process.env.SC_DRY) fs.writeFileSync(path.join(__dirname, '../public/schematic.js'), HEADER + 'window.SUBWAY_SCHEMATIC = ' + JSON.stringify(cur) + ';\n');
+  process.exit(0);
+}
 
 const out = {};
 const ov = process.env.SC_OPTS ? JSON.parse(process.env.SC_OPTS) : {};

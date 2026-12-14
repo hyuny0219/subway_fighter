@@ -1408,7 +1408,8 @@
     }
     if (resetView) {
       // 처음엔 도시의 중심역을 역 이름이 읽히는 크기로 (없으면 전체)
-      const hub = MAP_HUB[city.id];
+      const at = loadHash().at;
+      const hub = at || MAP_HUB[city.id];
       if (hub && (window.SUBWAY_SCHEMATIC || {})[city.id] && window.SUBWAY_SCHEMATIC[city.id].nodes[hub]) netmap.focus(hub, 15);
       else netmap.fit();
     }
@@ -1581,6 +1582,7 @@
       city: CITIES.some((c) => c.id === mapCity) ? mapCity : CITIES.some((c) => c.id === p.get('route')) ? p.get('route') : l ? l.city : 'capital',
       lineId: l ? l.id : 's2',
       station: p.get('st'),
+      at: p.get('at'), // 노선도를 이 역 중심으로 열기 (#map=capital&at=시청)
     };
   }
 
