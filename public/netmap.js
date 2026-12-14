@@ -20,6 +20,16 @@
   const LINE_W = 0.15;
   const GAP = 0.19; // 나란히 달리는 노선 간격
   const FONT = 0.34;
+  // 역 이름 두 줄 (tools/build-schematic.js 의 splitLabel 과 같은 규칙)
+  const LABEL_WRAP = 48; // 12방향 × 거리 4단계
+  function splitLabel(name) {
+    const t = name.replace(/\(.*?\)/, '');
+    if (t.length < 5) return null;
+    const dot = t.indexOf('·');
+    if (dot > 0) return [t.slice(0, dot + 1), t.slice(dot + 1)];
+    const k = Math.ceil(t.length / 2);
+    return [t.slice(0, k), t.slice(k)];
+  }
 
   /** 꺾인 선을 옆으로 off 만큼 평행 이동 (모서리는 마이터) */
   function offset(pts, off) {
@@ -168,7 +178,7 @@
       const E = 0.15;
       for (const [name, v] of Object.entries(S.nodes)) {
         const [x, y, lp0 = 0] = v;
-        const lp = lp0 % 12; // Math.floor(lp0 / 12) 는 역에서 떨어진 거리 단계
+        const lp = (lp0 % LABEL_WRAP) % 12; // Math.floor(lp0 / 12) 는 역에서 떨어진 거리 단계
         const ls = [...(linesAt[name] || [])];
         const xfer = ls.length > 1;
         stations.push({ name, x, y, lines: ls });
@@ -178,12 +188,19 @@
         } else {
           mk('circle', { cx: x, cy: y, r: 0.1, class: 'sc-st', stroke: ls[0] ? ls[0].color : '#999', 'stroke-width': 0.055 }, gSt);
         }
-        const g = ([0.25, 0.48, 0.72][Math.floor(lp0 / 12)] || 0.25) + (xfer ? ((maxPar[name] || 1) - 1) * GAP * 0.5 : 0);
+        const g = ([0.25, 0.48, 0.72, 0.96][Math.floor((lp0 % LABEL_WRAP) / 12)] || 0.25) + (xfer ? ((maxPar[name] || 1) - 1) * GAP * 0.5 : 0);
         const lx = [x + g, x - g, x, x, x + g * 0.75, x + g * 0.75, x - g * 0.75, x - g * 0.75, x - E, x + E, x - E, x + E][lp];
         const ly = [y, y, y - g, y + g, y - g * 0.75, y + g * 0.75, y - g * 0.75, y + g * 0.75, y - g, y - g, y + g, y + g][lp];
         const dy = ['0.35em', '0.35em', '-0.15em', '0.85em', '-0.1em', '0.8em', '-0.1em', '0.8em', '-0.15em', '-0.15em', '0.85em', '0.85em'][lp];
-        const t = mk('text', { x: r2(lx), y: r2(ly), dy, 'text-anchor': ANCH[lp], class: xfer ? 'sc-label xfer' : 'sc-label' }, gLabels);
-        t.textContent = name.replace(/\(.*?\)/, '');
+        const wrap = lp0 >= LABEL_WRAP ? splitLabel(name) : null;
+        // 두 줄: 옆 자리는 가운데 맞춤, 위 자리는 한 줄 위로 올림, 아래 자리는 그대로 아래로
+        const up = wrap ? ([0, 1].includes(lp) ? 0.575 : [2, 4, 6, 8, 9].includes(lp) ? 1.15 : 0) : 0;
+        const t = mk('text', { x: r2(lx), y: r2(ly), dy: wrap ? `${(parseFloat(dy) - up).toFixed(3)}em` : dy, 'text-anchor': ANCH[lp], class: xfer ? 'sc-label xfer' : 'sc-label' }, gLabels);
+        if (wrap) {
+          mk('tspan', {}, t).textContent = wrap[0];
+          const t2 = mk('tspan', { x: r2(lx), dy: '1.15em' }, t);
+          t2.textContent = wrap[1];
+        } else t.textContent = name.replace(/\(.*?\)/, '');
       }
       clearRoute();
     }
