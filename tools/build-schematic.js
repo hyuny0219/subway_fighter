@@ -689,9 +689,9 @@ function setLabelExtra(nodes, edges) {
 const LABEL_GAPS = [0.25, 0.48, 0.72, 0.96];
 // 긴 이름은 두 줄로도 놓아 봄 (lp >= LABEL_WRAP). netmap.js 의 splitLabel 과 같은 규칙
 const LABEL_WRAP = 12 * LABEL_GAPS.length;
-function splitLabel(name) {
+function splitLabel(name, min = 5) {
   const t = name.replace(/\(.*?\)/, '');
-  if (t.length < 5) return null;
+  if (t.length < min) return null;
   const dot = t.indexOf('·');
   if (dot > 0) return [t.slice(0, dot + 1), t.slice(dot + 1)];
   const k = Math.ceil(t.length / 2);
@@ -830,16 +830,17 @@ function placeLabelsFree(nodes, pieces, fs) {
   };
   const distBox = (x, y, b) => Math.hypot(Math.max(b[0] - x, 0, x - b[2]), Math.max(b[1] - y, 0, y - b[3]));
   const hitBox = (b, q) => !(b[2] <= q[0] || b[0] >= q[2] || b[3] <= q[1] || b[1] >= q[3]);
-  const gen = (n, R) => {
+  const gen = (n, R, wrapMin = 5, fsc = 1) => {
+    const fs1 = fs * fsc;
     const own = (n.lines.size > 1 ? 0.17 + (n.extra || 0) : 0.1) + 0.06;
     const nearP = pieces.filter((pc) => Math.min(pc.A.x, pc.B.x) < n.x + R + 4 && Math.max(pc.A.x, pc.B.x) > n.x - R - 4 && Math.min(pc.A.y, pc.B.y) < n.y + R + 2 && Math.max(pc.A.y, pc.B.y) > n.y - R - 2);
     const nearN = nodes.filter((m) => m !== n && Math.abs(m.x - n.x) < R + 5 && Math.abs(m.y - n.y) < R + 3);
     const out = [];
-    const parts = splitLabel(n.name);
+    const parts = splitLabel(n.name, wrapMin);
     for (const wrap of parts ? [0, 1] : [0]) {
       const chars = wrap ? Math.max(parts[0].length, parts[1].length) : n.name.replace(/\(.*?\)/, '').length;
-      const w = chars * fs * 0.98 + 0.05;
-      const h = fs * (wrap ? 1.27 + 1.15 : 1.27);
+      const w = chars * fs1 * 0.98 + 0.05;
+      const h = fs1 * (wrap ? 1.27 + 1.15 : 1.27);
       for (let bx = n.x - R - w; bx <= n.x + R; bx += STEP)
         for (let by = n.y - R - h; by <= n.y + R; by += STEP) {
           const b = [bx, by, bx + w, by + h];
@@ -852,12 +853,14 @@ function placeLabelsFree(nodes, pieces, fs) {
             const m = pc.m || 0.08;
             if (segRect(pc.A, pc.B, b[0] - m, b[1] - m, b[2] + m, b[3] + m)) cost += LINE_HIT;
           }
+          let closer = 0;
           for (const m of nearN) {
             const dm = distBox(m.x, m.y, b);
             if (dm < 0.2) cost += 20; // 다른 역을 가림
-            else if (dm < d) cost += 8; // 다른 역 이름처럼 보임
+            else if (dm < d) closer++;
           }
-          out.push({ b, cost, wrap });
+          if (closer) cost += 8 + closer; // 다른 역 이름처럼 보임
+          out.push({ b, cost: cost + (fsc < 1 ? 3 : 0), wrap, fsc });
         }
     }
     out.sort((a, b) => a.cost - b.cost);
@@ -900,10 +903,12 @@ function placeLabelsFree(nodes, pieces, fs) {
     const m = (pc.m || 0.08) - 0.02;
     return segRect(pc.A, pc.B, b[0] - m, b[1] - m, b[2] + m, b[3] + m);
   });
-  for (const R2 of [1.6, 2.2]) {
-    const bad = nodes.map((n, i) => i).filter((i) => hitsLine(cur[i].b));
+  // 그래도 안 되면 네 글자 이름도 두 줄로 (예: 국회의/사당)
+  // 마지막으로 그 이름만 글자를 조금 작게 (85%, 75%)
+  for (const [R2, wrapMin, fsc] of [[1.6, 5, 1], [2.2, 5, 1], [1.6, 4, 1], [2.2, 4, 1], [1.6, 4, 0.85], [2.2, 4, 0.85], [2.2, 4, 0.75], [3.0, 4, 0.85]]) {
+    const bad = nodes.map((n, i) => i).filter((i) => hitsLine(cur[i].b) || near[i].some((j) => cur[j] && hitBox(cur[i].b, cur[j].b)));
     if (!bad.length) break;
-    for (const i of bad) cands[i] = gen(nodes[i], R2);
+    for (const i of bad) cands[i] = gen(nodes[i], R2, wrapMin, fsc).concat(fsc < 1 ? gen(nodes[i], R2, wrapMin, 1) : []);
     for (let pass = 0; pass < 60; pass++) {
       let changed = 0;
       for (const i of order) {
@@ -919,7 +924,7 @@ function placeLabelsFree(nodes, pieces, fs) {
   const r2 = (v) => Math.round(v * 100) / 100;
   nodes.forEach((n, i) => {
     n.lb = cur[i].b;
-    n.lp = [r2(cur[i].b[0]), r2(cur[i].b[1])].concat(cur[i].wrap ? [1] : []);
+    n.lp = [r2(cur[i].b[0]), r2(cur[i].b[1])].concat(cur[i].wrap || cur[i].fsc < 1 ? [cur[i].wrap ? 1 : 0] : []).concat(cur[i].fsc < 1 ? [cur[i].fsc] : []);
   });
   let overlaps = 0;
   for (let i = 0; i < nodes.length; i++) for (const j of near[i]) if (j > i && hitBox(cur[i].b, cur[j].b)) overlaps++;

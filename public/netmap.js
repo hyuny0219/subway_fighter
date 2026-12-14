@@ -22,9 +22,9 @@
   const FONT = 0.34;
   // 역 이름 두 줄 (tools/build-schematic.js 의 splitLabel 과 같은 규칙)
   const LABEL_WRAP = 48; // 12방향 × 거리 4단계
-  function splitLabel(name) {
+  function splitLabel(name, min = 5) {
     const t = name.replace(/\(.*?\)/, '');
-    if (t.length < 5) return null;
+    if (t.length < min) return null;
     const dot = t.indexOf('·');
     if (dot > 0) return [t.slice(0, dot + 1), t.slice(dot + 1)];
     const k = Math.ceil(t.length / 2);
@@ -190,9 +190,10 @@
         }
         if (Array.isArray(lp0)) {
           // 자유 배치: [상자 왼쪽, 상자 위, 두 줄이면 1] — 상자 위에서 0.985em 아래가 첫 줄 글자 바닥선
-          const [bx, by, two] = lp0;
-          const wrap = two ? splitLabel(name) : null;
+          const [bx, by, two, fsc] = lp0; // fsc: 자리가 좁아 글자를 줄인 비율
+          const wrap = two ? splitLabel(name, 2) : null; // 도구가 두 줄로 정한 이름은 길이와 상관없이 나눔
           const t = mk('text', { x: bx, y: by, dy: '0.985em', 'text-anchor': 'start', class: xfer ? 'sc-label xfer' : 'sc-label' }, gLabels);
+          if (fsc) t.setAttribute('font-size', r2(FONT * fsc));
           if (wrap) {
             mk('tspan', {}, t).textContent = wrap[0];
             mk('tspan', { x: bx, dy: '1.15em' }, t).textContent = wrap[1];
