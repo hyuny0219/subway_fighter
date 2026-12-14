@@ -188,6 +188,17 @@
         } else {
           mk('circle', { cx: x, cy: y, r: 0.1, class: 'sc-st', stroke: ls[0] ? ls[0].color : '#999', 'stroke-width': 0.055 }, gSt);
         }
+        if (Array.isArray(lp0)) {
+          // 자유 배치: [상자 왼쪽, 상자 위, 두 줄이면 1] — 상자 위에서 0.985em 아래가 첫 줄 글자 바닥선
+          const [bx, by, two] = lp0;
+          const wrap = two ? splitLabel(name) : null;
+          const t = mk('text', { x: bx, y: by, dy: '0.985em', 'text-anchor': 'start', class: xfer ? 'sc-label xfer' : 'sc-label' }, gLabels);
+          if (wrap) {
+            mk('tspan', {}, t).textContent = wrap[0];
+            mk('tspan', { x: bx, dy: '1.15em' }, t).textContent = wrap[1];
+          } else t.textContent = name.replace(/\(.*?\)/, '');
+          continue;
+        }
         const g = ([0.25, 0.48, 0.72, 0.96][Math.floor((lp0 % LABEL_WRAP) / 12)] || 0.25) + (xfer ? ((maxPar[name] || 1) - 1) * GAP * 0.5 : 0);
         const lx = [x + g, x - g, x, x, x + g * 0.75, x + g * 0.75, x - g * 0.75, x - g * 0.75, x - E, x + E, x - E, x + E][lp];
         const ly = [y, y, y - g, y + g, y - g * 0.75, y + g * 0.75, y - g * 0.75, y + g * 0.75, y - g, y - g, y + g, y + g][lp];
