@@ -1385,6 +1385,8 @@
     else selectLine(state.lineId, state.station && lineById[state.lineId].segments.some((sg) => sg.stations.includes(state.station)) ? state.station : null);
   });
 
+  // 노선도를 처음 열 때 가운데 둘 역
+  const MAP_HUB = { capital: '강남', busan: '서면', daegu: '반월당' };
   function renderMap(resetView) {
     if (state.view !== 'map') return;
     const city = CITIES.find((c) => c.id === state.city);
@@ -1405,8 +1407,10 @@
       resetView = true;
     }
     if (resetView) {
-      // 처음엔 전체가 한눈에 보이게 (확대해서 역 이름 보기)
-      netmap.fit();
+      // 처음엔 도시의 중심역을 역 이름이 읽히는 크기로 (없으면 전체)
+      const hub = MAP_HUB[city.id];
+      if (hub && (window.SUBWAY_SCHEMATIC || {})[city.id] && window.SUBWAY_SCHEMATIC[city.id].nodes[hub]) netmap.focus(hub, 15);
+      else netmap.fit();
     }
     updateMapRoute(lastPlan);
   }

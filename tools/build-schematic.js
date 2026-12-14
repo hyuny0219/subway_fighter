@@ -628,8 +628,12 @@ function layoutCity(city, o) {
   const minX = Math.min(...all.map((p) => p[0])) - 1.5;
   const minY = Math.min(...all.map((p) => p[1])) - 1.5;
   const r2 = (v) => Math.round(v * 100) / 100;
-  const nodes = [...pos.entries()].map(([name, p]) => ({ name, x: r2(p[0] - minX), y: r2(p[1] - minY), lines: linesAt.get(name) }));
-  for (const e of edgesOut) e.bends = e.bends.map((p) => [r2(p[0] - minX), r2(p[1] - minY)]);
+  // 배치가 끝난 뒤 전체를 줄여 역·노선 간격을 좁힘 (글자·선 굵기는 그대로라 같은 확대에서 더 많은 역이 보임)
+  const SC = o.scale || 1;
+  const PAD = 1.5;
+  const tx = (v, m) => r2((v - m - PAD) * SC + PAD);
+  const nodes = [...pos.entries()].map(([name, p]) => ({ name, x: tx(p[0], minX), y: tx(p[1], minY), lines: linesAt.get(name) }));
+  for (const e of edgesOut) e.bends = e.bends.map((p) => [tx(p[0], minX), tx(p[1], minY)]);
   const byName = new Map(nodes.map((n) => [n.name, n]));
 
   // 품질: 0/45/90도가 아닌 선분, 교차
@@ -654,8 +658,8 @@ function layoutCity(city, o) {
 
   const lq = placeLabels(nodes, pieces, o.font || 0.34);
   return {
-    w: r2(Math.max(...all.map((p) => p[0])) - minX + 1.5),
-    h: r2(Math.max(...all.map((p) => p[1])) - minY + 1.5),
+    w: r2((Math.max(...all.map((p) => p[0])) - minX - PAD) * SC + 2 * PAD),
+    h: r2((Math.max(...all.map((p) => p[1])) - minY - PAD) * SC + 2 * PAD),
     nodes: Object.fromEntries(nodes.map((n) => [n.name, [n.x, n.y, n.lp]])),
     // [역A, 역B, 노선들, 꺾임점들([x,y]…, A→B 순서)]
     edges: edgesOut.map((e) => (e.bends.length ? [e.a, e.b, e.lines, e.bends] : [e.a, e.b, e.lines])),
@@ -723,6 +727,7 @@ const BASE = {
   startScale: 1.0,
   longSpacing: 0.75, // 역 10개 넘는 긴 구간의 역 간격
   minSpacing: 0.7,
+  scale: 0.72, // 완성된 배치를 이만큼 줄임 (역 사이 간격)
   weights: { box: 8, cross: 200, overlap: 400, nodeOnLine: 300, nodeNear: 25, nodeClose: 40, len: 3, short: 60, bend: 4, turn45: 3, turn90: 10, turnSharp: 80 },
 };
 const CITY_OPTS = {
